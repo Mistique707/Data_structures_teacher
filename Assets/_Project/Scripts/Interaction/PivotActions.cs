@@ -27,6 +27,7 @@ namespace Pivot.Interaction
         readonly Dictionary<string, InputAction> _byName =
             new Dictionary<string, InputAction>(StringComparer.Ordinal);
 
+        InputActionAsset _live;
         InputActionMap _map;
 
         public static PivotActions Instance
@@ -34,9 +35,10 @@ namespace Pivot.Interaction
             get { return _instance; }
         }
 
+        /// <summary>The copy this scene actually reads, with the same bindings as the project asset.</summary>
         public InputActionAsset Asset
         {
-            get { return _asset; }
+            get { return _live != null ? _live : _asset; }
         }
 
         public InputAction Move { get; private set; }
@@ -69,7 +71,18 @@ namespace Pivot.Interaction
                 return;
             }
 
-            _map = _asset.FindActionMap(_mapName, false);
+            // A private copy rather than the project asset itself. An InputActionAsset is a
+            // shared ScriptableObject that caches the controls its bindings resolved to, and
+            // that cache survives a scene reload. When the input system underneath is
+            // replaced, as InputTestFixture does around every test, the cache goes stale and
+            // a Disable/Enable does not recover it: every action reads as bound, enabled and
+            // connected to nothing, and a press that reaches the keyboard never reaches the
+            // game. A copy made at load has never resolved anything, so it resolves against
+            // whichever devices exist now. It costs one allocation per scene load.
+            _live = Instantiate(_asset);
+            _live.name = _asset.name;
+
+            _map = _live.FindActionMap(_mapName, false);
             if (_map == null)
             {
                 Debug.LogError("PivotActions: no action map named '" + _mapName + "'.");
@@ -109,6 +122,7 @@ namespace Pivot.Interaction
         void OnDestroy()
         {
             if (_instance == this) _instance = null;
+            if (_live != null) Destroy(_live);
         }
 
         InputAction Find(string name)
