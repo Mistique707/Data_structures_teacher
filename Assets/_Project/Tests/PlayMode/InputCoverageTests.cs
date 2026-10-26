@@ -46,6 +46,7 @@ namespace Pivot.PlayTests
         public override void Setup()
         {
             base.Setup();
+            EditModeTransitionGuard.Suspend();
 
             _mouse = InputSystem.AddDevice<Mouse>();
             _keyboard = InputSystem.AddDevice<Keyboard>();
@@ -60,6 +61,7 @@ namespace Pivot.PlayTests
                 _probe = null;
             }
 
+            EditModeTransitionGuard.Restore();
             base.TearDown();
         }
 
@@ -205,6 +207,7 @@ namespace Pivot.PlayTests
                 { "Undo", a => HoldKey(_keyboard.zKey, a, Held) },
                 { "Redo", a => HoldKey(_keyboard.yKey, a, Held) },
                 { "Reset", a => HoldKey(_keyboard.rKey, a, Held) },
+                { "OrderLesson", a => HoldKey(_keyboard.oKey, a, Held) },
             };
         }
 

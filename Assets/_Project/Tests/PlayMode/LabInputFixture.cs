@@ -30,11 +30,18 @@ namespace Pivot.PlayTests
         public override void Setup()
         {
             base.Setup();
+            EditModeTransitionGuard.Suspend();
 
             // The fixture starts with no devices at all. These have to exist before the
             // scene loads, so PivotActions binds to them when it enables its map.
             _mouse = InputSystem.AddDevice<Mouse>();
             _keyboard = InputSystem.AddDevice<Keyboard>();
+        }
+
+        public override void TearDown()
+        {
+            EditModeTransitionGuard.Restore();
+            base.TearDown();
         }
 
         protected static IEnumerator LoadLab()
