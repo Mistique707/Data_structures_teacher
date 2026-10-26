@@ -4400,8 +4400,8 @@ MonoBehaviour:
   _layoutScale: 0.28
   _nodeDiameter: 0.28
   _labelPush: 0.55
-  _prewarmNodes: 0
-  _prewarmEdges: 0
+  _prewarmNodes: 24
+  _prewarmEdges: 24
 --- !u!1001 &1288030506
 PrefabInstance:
   m_ObjectHideFlags: 0
