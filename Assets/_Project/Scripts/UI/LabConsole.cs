@@ -43,6 +43,7 @@ namespace Pivot.UI
         float _holdLeft;
         bool _narrating;
         int _heldNode;
+        bool _overBin;
 
         public string Headline
         {
@@ -147,12 +148,21 @@ namespace Pivot.UI
             if (_lab == null || _lab.View == null) return;
 
             int held = _lab.View.HeldNodeId();
-            if (held == _heldNode) return;
+            bool overBin = held != 0 && _bin != null && _bin.TreeNodeOverBin;
+            if (held == _heldNode && overBin == _overBin) return;
             _heldNode = held;
+            _overBin = overBin;
 
             if (held != 0)
             {
-                ShowHolding(_lab.Tree.GetById(held));
+                BstNode node = _lab.Tree.GetById(held);
+                if (overBin && node != null)
+                {
+                    Set("Delete " + node.Value + "?", "Let go now and " + node.Value + " comes out of the tree.");
+                    return;
+                }
+
+                ShowHolding(node);
                 return;
             }
 
@@ -177,7 +187,7 @@ namespace Pivot.UI
             Set("Holding " + node.Value,
                 RotateKey("positive") + " rotates right: " + right + "\n" +
                 RotateKey("negative") + " rotates left: " + left + "\n" +
-                "A rotation reshapes the tree and keeps every value in order.");
+                "Or carry it to the bin and let go to delete it.");
         }
 
         /// <summary>The key on one side of the Rotate Held axis, read from the bindings.</summary>
@@ -287,6 +297,7 @@ namespace Pivot.UI
 
                 // An insert names itself when the bin reports the drop; these do not.
                 if (step.Kind == StepKind.Rotate) Write(_headlines, "Rotated");
+                else if (step.Kind == StepKind.Remove) Write(_headlines, "Deleted");
                 else if (step.Kind == StepKind.Reject) Write(_headlines, "Not possible");
             }
 

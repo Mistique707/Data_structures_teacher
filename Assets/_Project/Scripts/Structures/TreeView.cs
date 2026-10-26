@@ -297,9 +297,30 @@ namespace Pivot.Structures
                 NodeView view = _nodesById[_retired[i]];
                 _nodesById.Remove(_retired[i]);
                 TweenRunner.Instance.CancelAll(view.transform);
+                Retire(view);
+            }
+        }
+
+        /// <summary>
+        /// A node the model no longer has shrinks away where it stands, then goes back to
+        /// the pool. Switching it off would make a delete look like a glitch.
+        /// </summary>
+        void Retire(NodeView view)
+        {
+            if (_theme == null)
+            {
                 view.Release();
                 _nodePool.Return(view);
+                return;
             }
+
+            view.IdleSuspended = true;
+            view.SetHighlight(_theme.InvalidDrop, 0.5f);
+            TweenRunner.Instance.ScaleTo(view.Body, Vector3.zero, _theme.PopDuration, _theme.Reflow, () =>
+            {
+                view.Release();
+                _nodePool.Return(view);
+            });
         }
 
         bool ContainsId(int id)
@@ -479,20 +500,22 @@ namespace Pivot.Structures
             Color tint = Color.white;
             if (_theme != null)
             {
-                tint = step.Kind == StepKind.Attach || step.Kind == StepKind.Rotate ? _theme.ValidDrop
+                tint = step.Kind == StepKind.Attach || step.Kind == StepKind.Rotate || step.Kind == StepKind.Remove
+                     ? _theme.ValidDrop
                      : step.Kind == StepKind.Reject ? _theme.InvalidDrop
                      : _theme.ComparisonPath;
             }
 
-            // A rotation is about the node that rises, so that is the one lit and popped.
-            int lit = step.Kind == StepKind.Rotate ? step.OtherId : step.NodeId;
+            // A rotation is about the node that rises, and a removal about the node that
+            // moves into the gap, so those are the ones lit and popped.
+            int lit = step.Kind == StepKind.Rotate || step.Kind == StepKind.Remove ? step.OtherId : step.NodeId;
 
             NodeView node;
             if (_nodesById.TryGetValue(lit, out node))
             {
                 node.SetHighlight(tint, 0.7f);
                 _litNode = lit;
-                if (step.Kind == StepKind.Rotate || step.Kind == StepKind.Attach) Pop(node, _theme != null ? _theme.SpawnPunch : 0f);
+                if (step.Kind != StepKind.Descend) Pop(node, _theme != null ? _theme.SpawnPunch : 0f);
             }
 
             if (step.Kind == StepKind.Descend &&

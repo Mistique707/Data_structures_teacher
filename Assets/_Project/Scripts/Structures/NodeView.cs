@@ -160,8 +160,13 @@ namespace Pivot.Structures
         public void Release()
         {
             InUse = false;
+            Held = false;
+            IdleSuspended = false;
             _nodeId = 0;
             _value = int.MinValue;
+
+            // Back to full size for whoever rents it next; it may have been shrunk away.
+            if (_body != null) _body.localScale = _baseScale;
             gameObject.SetActive(false);
         }
 

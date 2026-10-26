@@ -219,6 +219,22 @@ namespace Pivot.PlayTests
             head.localRotation = Quaternion.Euler(pitch, 0f, 0f);
         }
 
+        /// <summary>Stands in front of a node of the tree and picks it up with the real button.</summary>
+        protected IEnumerator HoldTreeNode(TreeView view, string name)
+        {
+            AimAt(Locomotion(), FindNode(name));
+            yield return Seconds(0.1f);
+            yield return PressAction(_mouse.leftButton, PivotActions.Instance.Grab, "grab click");
+            yield return Until(() => view.HeldNodeId() != 0, 1f, () => "Pressing on " + name + " did not pick it up.");
+        }
+
+        /// <summary>Lets go of whatever node of the tree is held, with the real button.</summary>
+        protected IEnumerator LetGoOfTreeNode(TreeView view)
+        {
+            yield return ReleaseAction(_mouse.leftButton, PivotActions.Instance.Grab, "grab click");
+            yield return Until(() => view.HeldNodeId() == 0, 1f, () => "Letting go did not drop the node.");
+        }
+
         /// <summary>The authored node with this name, or a failure naming what is there.</summary>
         protected static NodeView FindNode(string name)
         {

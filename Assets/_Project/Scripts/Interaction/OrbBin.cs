@@ -32,6 +32,10 @@ namespace Pivot.Interaction
     /// Which orbs are on offer is not tracked here, it is read off the tree: an orb is
     /// in the bin exactly when its value is not in the tree. Undo, redo and reset then
     /// bring orbs back without this knowing they happened.
+    ///
+    /// The bin also takes values back. A node of the tree carried to the bin and let go
+    /// there is deleted from the tree, and if it is one of the bin's values its orb
+    /// reappears, by the same rule.
     /// </summary>
     public sealed class OrbBin : MonoBehaviour
     {
@@ -46,10 +50,20 @@ namespace Pivot.Interaction
         [Tooltip("Label push, as a fraction of the orb's diameter.")]
         [SerializeField, Range(0.4f, 1f)] float _labelPush = 0.55f;
 
+        [Tooltip("How close to the middle of the bin, in metres, a carried tree node has to be " +
+                 "lined up for letting go to delete it.")]
+        [SerializeField] float _deleteRadius = 0.32f;
+
+        [Tooltip("Height of the middle of the bin's opening above its origin, in metres.")]
+        [SerializeField] float _openingHeight = 0.3f;
+
         BinOrb _carried;
         int _aimed = -1;
         bool _dirty = true;
         float _idleTime;
+
+        int _heldTreeNode;
+        bool _treeNodeOverBin;
 
         /// <summary>An orb was picked up.</summary>
         public event Action<BinOrb> PickedUp;
@@ -59,6 +73,9 @@ namespace Pivot.Interaction
 
         /// <summary>An orb was let go. The string is the refusal, verbatim, when there is one.</summary>
         public event Action<BinOrb, DropOutcome, string> Dropped;
+
+        /// <summary>A node of the tree was let go over the bin and deleted. The int is its value.</summary>
+        public event Action<int> Deleted;
 
         public BinOrb Carried
         {
@@ -73,6 +90,12 @@ namespace Pivot.Interaction
         public SlotField Slots
         {
             get { return _slots; }
+        }
+
+        /// <summary>True while a node of the tree is carried lined up with the bin.</summary>
+        public bool TreeNodeOverBin
+        {
+            get { return _treeNodeOverBin; }
         }
 
         /// <summary>How many orbs are still waiting in the bin.</summary>
@@ -218,6 +241,7 @@ namespace Pivot.Interaction
 
         void LateUpdate()
         {
+            WatchHeldTreeNode();
             if (_dirty) SyncWithTree();
 
             if (_carried != null && _slots != null)
@@ -242,6 +266,67 @@ namespace Pivot.Interaction
                 orb.View.ApplyIdle(_idleTime, _theme);
                 if (viewer != null) orb.View.FaceLabel(viewer.position, orb.View.Body.lossyScale.x * _labelPush);
             }
+        }
+
+        /// <summary>
+        /// Follows a node of the tree while it is carried, and deletes it if it is let go
+        /// lined up with the bin. Read off the view rather than off a grab event, so it works
+        /// for whichever rig is carrying it.
+        /// </summary>
+        void WatchHeldTreeNode()
+        {
+            if (_lab == null || _lab.View == null) return;
+
+            int held = _lab.View.HeldNodeId();
+            if (held != 0)
+            {
+                NodeView view;
+                _heldTreeNode = held;
+                _treeNodeOverBin = _lab.View.TryGetNode(held, out view) && LinedUpWithBin(view.transform.position);
+                return;
+            }
+
+            if (_heldTreeNode == 0) return;
+
+            int released = _heldTreeNode;
+            bool overBin = _treeNodeOverBin;
+            _heldTreeNode = 0;
+            _treeNodeOverBin = false;
+            if (!overBin) return;
+
+            BstNode node = _lab.Tree.GetById(released);
+            int value = node != null ? node.Value : 0;
+            if (!_lab.TryDelete(released)) return;
+
+            AudioService.Fire(Sfx.Pop);
+            Action<int> handler = Deleted;
+            if (handler != null) handler(value);
+        }
+
+        /// <summary>
+        /// Whether a point lines up with the bin's opening as seen from the viewer: the
+        /// same by-eye test the slots use, so a node held out in front of the bin counts.
+        /// </summary>
+        bool LinedUpWithBin(Vector3 point)
+        {
+            Vector3 opening = transform.position + Vector3.up * _openingHeight;
+            Vector3 onPlane = point;
+
+            Transform viewer = Viewer();
+            if (viewer != null)
+            {
+                Vector3 facing = viewer.position - opening;
+                facing.y = 0f;
+                if (facing.sqrMagnitude > 1e-6f)
+                {
+                    Plane plane = new Plane(facing.normalized, opening);
+                    Ray sight = new Ray(viewer.position, point - viewer.position);
+                    float distance;
+                    if (plane.Raycast(sight, out distance)) onPlane = sight.GetPoint(distance);
+                }
+            }
+
+            return (onPlane - opening).sqrMagnitude <= _deleteRadius * _deleteRadius;
         }
 
         /// <summary>
