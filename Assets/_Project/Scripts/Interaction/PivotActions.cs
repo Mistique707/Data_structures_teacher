@@ -54,6 +54,10 @@ namespace Pivot.Interaction
         public InputAction Step { get; private set; }
         public InputAction Menu { get; private set; }
         public InputAction Help { get; private set; }
+        public InputAction Traverse { get; private set; }
+        public InputAction Undo { get; private set; }
+        public InputAction Redo { get; private set; }
+        public InputAction Reset { get; private set; }
 
         void Awake()
         {
@@ -107,6 +111,10 @@ namespace Pivot.Interaction
             Step = Find("Step");
             Menu = Find("Menu");
             Help = Find("Help");
+            Traverse = Find("Traverse");
+            Undo = Find("Undo");
+            Redo = Find("Redo");
+            Reset = Find("Reset");
         }
 
         void OnEnable()

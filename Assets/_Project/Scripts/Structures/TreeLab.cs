@@ -236,18 +236,50 @@ namespace Pivot.Structures
 
         public bool Undo()
         {
-            _steps.Clear();
+            string name = _history.NextUndoName;
             if (!_history.Undo()) return false;
-            Reflow();
+            Announce("Undid " + Lower(name));
             return true;
         }
 
         public bool Redo()
         {
-            _steps.Clear();
+            string name = _history.NextRedoName;
             if (!_history.Redo()) return false;
-            Reflow();
+            Announce("Redid " + Lower(name));
             return true;
+        }
+
+        /// <summary>
+        /// Walks the tree in order and plays the walk back a node per beat. On a binary
+        /// search tree the values come out sorted, whatever shape it is in; that is the
+        /// payoff the whole lab builds towards.
+        /// </summary>
+        public void PlayInOrder()
+        {
+            _steps.Clear();
+            Tree.Traverse(TraversalKind.InOrder, _ids);
+            for (int i = 0; i < _ids.Count; i++)
+            {
+                BstNode node = Tree.GetById(_ids[i]);
+                _steps.Add(new TreeStep(StepKind.Visit, node.Id, node.Value.ToString()));
+            }
+
+            _view.PlaySteps(_steps);
+        }
+
+        /// <summary>Reflows after a change that has no narration of its own, and says what it was.</summary>
+        void Announce(string caption)
+        {
+            _steps.Clear();
+            _steps.Add(new TreeStep(StepKind.Reflow, 0, caption));
+            Reflow();
+            _view.PlaySteps(_steps);
+        }
+
+        static string Lower(string name)
+        {
+            return string.IsNullOrEmpty(name) ? name : char.ToLowerInvariant(name[0]) + name.Substring(1);
         }
 
         public void ResetToSeed()

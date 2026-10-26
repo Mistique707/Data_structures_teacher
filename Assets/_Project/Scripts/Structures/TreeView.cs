@@ -482,6 +482,9 @@ namespace Pivot.Structures
                 case StepKind.Remove:
                 case StepKind.Reject:
                     return step.Caption != null;
+                case StepKind.Visit:
+                case StepKind.Reflow:
+                    return step.Caption != null;
                 case StepKind.Attach:
                     return true;
                 default:
@@ -495,12 +498,16 @@ namespace Pivot.Structures
 
             float speed = TweenRunner.SpeedMultiplier <= 0.01f ? 0.01f : TweenRunner.SpeedMultiplier;
             _beatLength = (_theme != null ? _theme.StepBeat : 0.55f) / speed;
+
+            // A walk visits every node, so each visit gets a shorter beat than a decision does.
+            if (step.Kind == StepKind.Visit) _beatLength *= 0.6f;
             _beatLeft = _beatLength;
 
             Color tint = Color.white;
             if (_theme != null)
             {
-                tint = step.Kind == StepKind.Attach || step.Kind == StepKind.Rotate || step.Kind == StepKind.Remove
+                tint = step.Kind == StepKind.Visit ? _theme.TraversalPulse
+                     : step.Kind == StepKind.Attach || step.Kind == StepKind.Rotate || step.Kind == StepKind.Remove
                      ? _theme.ValidDrop
                      : step.Kind == StepKind.Reject ? _theme.InvalidDrop
                      : _theme.ComparisonPath;

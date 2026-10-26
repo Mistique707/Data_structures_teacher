@@ -43,6 +43,10 @@ namespace Pivot.UI
             new Row("Push / pull held", "Push"),
             new Row("Rotate held node", "RotateHeld"),
             new Row("Frame the tree", "FrameTree"),
+            new Row("Walk in order", "Traverse"),
+            new Row("Undo", "Undo"),
+            new Row("Redo", "Redo"),
+            new Row("Start again", "Reset"),
             new Row("Release cursor", "Menu"),
             new Row("This list", "Help")
         };

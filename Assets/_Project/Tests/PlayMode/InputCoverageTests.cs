@@ -201,6 +201,10 @@ namespace Pivot.PlayTests
                 { "Step", a => HoldKey(_keyboard.enterKey, a, Held) },
                 { "Menu", a => HoldKey(_keyboard.escapeKey, a, Held) },
                 { "Help", a => HoldKey(_keyboard.f1Key, a, Held) },
+                { "Traverse", a => HoldKey(_keyboard.tKey, a, Held) },
+                { "Undo", a => HoldKey(_keyboard.zKey, a, Held) },
+                { "Redo", a => HoldKey(_keyboard.yKey, a, Held) },
+                { "Reset", a => HoldKey(_keyboard.rKey, a, Held) },
             };
         }
 

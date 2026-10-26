@@ -42,6 +42,7 @@ namespace Pivot.UI
 
         float _holdLeft;
         bool _narrating;
+        bool _walking;
         int _heldNode;
         bool _overBin;
 
@@ -213,16 +214,21 @@ namespace Pivot.UI
             _holdLeft = 0f;
             _narrating = false;
 
+            PivotActions actions = PivotActions.Instance;
+            string walk = actions != null ? PivotActions.Describe(actions.Traverse) : "T";
+
             if (_bin != null && _bin.Waiting == 0)
             {
                 Set("Every value is in the tree",
-                    "Each one had exactly one place it could go, and you found every one.");
+                    "Each one had exactly one place it could go, and you found every one.\n" +
+                    "Press " + walk + " to walk it in order.");
                 return;
             }
 
             Set("Pick up a number",
                 "Aim at an orb in the bin and hold " + GrabWords() + ".\n" +
-                "Every value has exactly one place it can go in this tree.");
+                "Every value has exactly one place it can go in this tree.\n" +
+                "Press " + walk + " to walk the tree in order.");
         }
 
         void OnPickedUp(BinOrb orb)
@@ -292,6 +298,7 @@ namespace Pivot.UI
             if (_lab.View.CurrentBeat == 0 || !_narrating)
             {
                 _narrating = true;
+                _walking = step.Kind == StepKind.Visit;
                 _holdLeft = 0f;
                 _text.Length = 0;
 
@@ -299,13 +306,22 @@ namespace Pivot.UI
                 if (step.Kind == StepKind.Rotate) Write(_headlines, "Rotated");
                 else if (step.Kind == StepKind.Remove) Write(_headlines, "Deleted");
                 else if (step.Kind == StepKind.Reject) Write(_headlines, "Not possible");
+                else if (step.Kind == StepKind.Visit) Write(_headlines, "In order");
+            }
+
+            // Undo, redo and reset say what they did in a word, and the keys underneath.
+            if (step.Kind == StepKind.Reflow)
+            {
+                Set(Capitalised(step.Caption), HistoryKeys());
+                return;
             }
 
             string line = step.Caption;
             if (step.Kind == StepKind.Attach && line == null) line = DescribeAttach(step);
             if (string.IsNullOrEmpty(line)) return;
 
-            if (_text.Length > 0) _text.Append('\n');
+            // A walk is one line of values; everything else is a line per step.
+            if (_text.Length > 0) _text.Append(step.Kind == StepKind.Visit ? "  " : "\n");
             _text.Append(line);
             Write(_bodies, _text.ToString());
         }
@@ -315,6 +331,24 @@ namespace Pivot.UI
             if (!_narrating) return;
             _narrating = false;
             _holdLeft = _resultHold;
+
+            if (!_walking) return;
+            _walking = false;
+            _text.Append("\nSmallest to largest: an in-order walk of a binary search tree always comes out sorted.");
+            Write(_bodies, _text.ToString());
+        }
+
+        static string Capitalised(string text)
+        {
+            return string.IsNullOrEmpty(text) ? text : char.ToUpperInvariant(text[0]) + text.Substring(1);
+        }
+
+        static string HistoryKeys()
+        {
+            PivotActions actions = PivotActions.Instance;
+            if (actions == null) return "";
+            return PivotActions.Describe(actions.Undo) + " undoes, " + PivotActions.Describe(actions.Redo) +
+                   " redoes, " + PivotActions.Describe(actions.Reset) + " goes back to the start.";
         }
 
         string DescribeAttach(TreeStep step)
