@@ -4,6 +4,7 @@
     "references": [
         "Pivot.Core",
         "Pivot.Runtime",
+        "Pivot.Editor",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "Unity.RenderPipelines.Core.Runtime",
