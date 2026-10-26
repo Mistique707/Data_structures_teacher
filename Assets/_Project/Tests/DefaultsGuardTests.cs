@@ -57,6 +57,22 @@ namespace Pivot.Tests
                 "BinValues is empty, so there is nothing to pick up and insert.");
         }
 
+        [Test]
+        public void TheOrderLessonOnlyAsksForValuesTheBinHas()
+        {
+            StartupConfig config = AssetDatabase.LoadAssetAtPath<StartupConfig>(ConfigPath);
+            List<int> bin = new List<int>(config.BinValues);
+
+            Assert.GreaterOrEqual(config.OrderLessonValues.Length, 3,
+                "The order lesson needs at least three values for a list and a bushy tree to differ.");
+            for (int i = 0; i < config.OrderLessonValues.Length; i++)
+            {
+                Assert.IsTrue(bin.Contains(config.OrderLessonValues[i]),
+                    "The order lesson asks for " + config.OrderLessonValues[i] + ", which has no orb in the " +
+                    "bin, so it could never be inserted. It shipped as 20-60, all seed values.");
+            }
+        }
+
         // ------------------------------------------------- the shipped scene
 
         [Test]

@@ -157,6 +157,15 @@
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
+                },
+                {
+                    "name": "OrderLesson",
+                    "type": "Button",
+                    "id": "3ff60328-4493-44b5-b2e2-5fdd91cde391",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
                 }
             ],
             "bindings": [
@@ -432,6 +441,17 @@
                     "processors": "",
                     "groups": "Desktop",
                     "action": "Reset",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "a9e05d35-b971-4ffc-871f-db7c2f27af9a",
+                    "path": "<Keyboard>/o",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Desktop",
+                    "action": "OrderLesson",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

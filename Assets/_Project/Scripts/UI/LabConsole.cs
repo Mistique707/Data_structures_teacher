@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text;
 using Pivot.Core;
 using Pivot.Interaction;
@@ -43,6 +44,7 @@ namespace Pivot.UI
         float _holdLeft;
         bool _narrating;
         bool _walking;
+        bool _lesson;
         int _heldNode;
         bool _overBin;
 
@@ -214,6 +216,12 @@ namespace Pivot.UI
             _holdLeft = 0f;
             _narrating = false;
 
+            if (_lesson)
+            {
+                ShowOrderLesson();
+                return;
+            }
+
             PivotActions actions = PivotActions.Instance;
             string walk = actions != null ? PivotActions.Describe(actions.Traverse) : "T";
 
@@ -229,6 +237,48 @@ namespace Pivot.UI
                 "Aim at an orb in the bin and hold " + GrabWords() + ".\n" +
                 "Every value has exactly one place it can go in this tree.\n" +
                 "Press " + walk + " to walk the tree in order.");
+        }
+
+        /// <summary>
+        /// Insertion order is the only thing that decides a tree's shape. The same values in
+        /// sorted order make a list; middle first, they make a bushy tree. The console asks
+        /// for both and says which one the player has built.
+        /// </summary>
+        void ShowOrderLesson()
+        {
+            List<int> sorted = new List<int>(_lab.OrderLessonValues ?? new int[0]);
+            sorted.Sort();
+
+            List<int> middleFirst = new List<int>(sorted.Count);
+            MiddleFirst(sorted, 0, sorted.Count - 1, middleFirst);
+
+            PivotActions actions = PivotActions.Instance;
+            string again = actions != null ? PivotActions.Describe(actions.OrderLesson) : "O";
+
+            BinarySearchTree tree = _lab.Tree;
+            string now = "";
+            if (tree.Count > 0)
+            {
+                now = "\nNow " + tree.Count + " nodes, height " + tree.Height;
+                now += tree.Count > 2 && tree.Height == tree.Count - 1
+                    ? ": every node has one child, so it is a list."
+                    : ".";
+            }
+
+            Set("Order matters",
+                "Insert " + string.Join(", ", sorted) + " in that order, and watch the shape.\n" +
+                "Then press " + again + " and insert them middle first: " + string.Join(", ", middleFirst) + "." +
+                now);
+        }
+
+        /// <summary>The middle value, then the middles of each half: an order that builds a balanced tree.</summary>
+        static void MiddleFirst(List<int> sorted, int low, int high, List<int> into)
+        {
+            if (low > high) return;
+            int middle = (low + high) / 2;
+            into.Add(sorted[middle]);
+            MiddleFirst(sorted, low, middle - 1, into);
+            MiddleFirst(sorted, middle + 1, high, into);
         }
 
         void OnPickedUp(BinOrb orb)
@@ -309,9 +359,18 @@ namespace Pivot.UI
                 else if (step.Kind == StepKind.Visit) Write(_headlines, "In order");
             }
 
-            // Undo, redo and reset say what they did in a word, and the keys underneath.
+            // Undo, redo and reset say what they did in a word, and the keys underneath. An
+            // emptied tree is the start of the order lesson, which the objective carries.
             if (step.Kind == StepKind.Reflow)
             {
+                _lesson = _lab.Count == 0;
+                if (_lesson)
+                {
+                    _narrating = false;
+                    ShowObjective();
+                    return;
+                }
+
                 Set(Capitalised(step.Caption), HistoryKeys());
                 return;
             }

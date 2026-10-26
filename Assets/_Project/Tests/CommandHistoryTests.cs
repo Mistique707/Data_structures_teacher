@@ -150,6 +150,21 @@ namespace Pivot.Tests
         }
 
         [Test]
+        public void Clear_EmptiesTheTreeAndIsItselfUndoable()
+        {
+            Assert.IsTrue(_history.Run(new ClearCommand(_tree), _steps));
+            Assert.AreEqual(0, _tree.Count);
+            Assert.IsNull(_tree.Root);
+
+            Assert.IsTrue(_history.Undo());
+            Assert.AreEqual(Seed.Length, _tree.Count, "Undo should bring the whole tree back.");
+            Assert.AreEqual(50, _tree.Root.Value);
+
+            Assert.IsTrue(_history.Redo());
+            Assert.AreEqual(0, _tree.Count);
+        }
+
+        [Test]
         public void Reset_RebuildsTheSeedAndIsItselfUndoable()
         {
             _history.Run(new InsertCommand(_tree, 45), _steps);

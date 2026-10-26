@@ -158,6 +158,26 @@ namespace Pivot.Core.Commands
         }
     }
 
+    /// <summary>Empties the tree, to build one up from nothing. Undoable like anything else.</summary>
+    public sealed class ClearCommand : TreeCommand
+    {
+        public ClearCommand(BinarySearchTree tree) : base(tree)
+        {
+        }
+
+        public override string Name
+        {
+            get { return "Clear"; }
+        }
+
+        protected override bool Perform(List<TreeStep> steps)
+        {
+            Tree.Clear();
+            if (steps != null) steps.Add(new TreeStep(StepKind.Reflow, 0, "An empty tree"));
+            return true;
+        }
+    }
+
     /// <summary>Rebuilds the tree from its authored seed. Undoable like anything else.</summary>
     public sealed class ResetCommand : TreeCommand
     {

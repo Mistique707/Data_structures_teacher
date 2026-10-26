@@ -72,7 +72,8 @@ namespace Pivot.Utils
         [Tooltip("Values available as grabbable orbs in the bin.")]
         public int[] BinValues = { 10, 25, 35, 45, 55, 65, 75, 90 };
 
-        [Tooltip("The set used by order-matters mode, where the tree starts empty.")]
-        public int[] OrderLessonValues = { 20, 30, 40, 50, 60 };
+        [Tooltip("The set used by order-matters mode, where the tree starts empty. Every one has " +
+                 "to be a bin value too, or there is no orb to insert it with.")]
+        public int[] OrderLessonValues = { 10, 25, 35, 45, 55 };
     }
 }

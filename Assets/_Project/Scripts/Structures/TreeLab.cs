@@ -287,6 +287,18 @@ namespace Pivot.Structures
             Run(new ResetCommand(Tree, _module.Seed));
         }
 
+        /// <summary>Empties the tree for the order lesson. Undo brings the old tree back.</summary>
+        public void StartEmpty()
+        {
+            Run(new ClearCommand(Tree));
+        }
+
+        /// <summary>The values the order lesson asks for, in the order that makes a list.</summary>
+        public IReadOnlyList<int> OrderLessonValues
+        {
+            get { return _config != null ? _config.OrderLessonValues : null; }
+        }
+
         bool Run(ICommand command)
         {
             _steps.Clear();

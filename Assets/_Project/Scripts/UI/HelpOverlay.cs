@@ -47,6 +47,7 @@ namespace Pivot.UI
             new Row("Undo", "Undo"),
             new Row("Redo", "Redo"),
             new Row("Start again", "Reset"),
+            new Row("Empty tree: order lesson", "OrderLesson"),
             new Row("Release cursor", "Menu"),
             new Row("This list", "Help")
         };
