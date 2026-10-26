@@ -1,0 +1,287 @@
+using System.Text;
+using Pivot.Core;
+using Pivot.Interaction;
+using Pivot.Structures;
+using TMPro;
+using UnityEngine;
+
+namespace Pivot.UI
+{
+    /// <summary>
+    /// What to do next, written on the console in the room.
+    ///
+    /// World-space text on purpose. An overlay drawn with OnGUI or a screen canvas does
+    /// not exist in a headset, so the instructions live on an object in the lab where
+    /// both rigs can read them. The desktop rig also carries a copy on screen, because
+    /// a monitor at standing distance cannot resolve text that size; the VR rig simply
+    /// has no such surface, and nothing here asks which rig is running. Every surface
+    /// shows the same words.
+    ///
+    /// It follows the player through one loop: pick a value up, carry it, line it up,
+    /// see what happened. Refusals are shown exactly as the rules word them, because the
+    /// interval they name is the lesson; nothing here paraphrases one.
+    ///
+    /// Text is only rebuilt when something happens, never per frame.
+    /// </summary>
+    public sealed class LabConsole : MonoBehaviour
+    {
+        [SerializeField] TreeLab _lab;
+        [SerializeField] OrbBin _bin;
+
+        [Header("Surfaces")]
+        [Tooltip("Every place the objective is shown, all given the same words.")]
+        [SerializeField] TMP_Text[] _headlines = new TMP_Text[0];
+        [SerializeField] TMP_Text[] _bodies = new TMP_Text[0];
+        [SerializeField] TMP_Text[] _readouts = new TMP_Text[0];
+
+        [Tooltip("Seconds a result stays up before the console goes back to the next objective.")]
+        [SerializeField, Range(1f, 15f)] float _resultHold = 6f;
+
+        readonly StringBuilder _text = new StringBuilder(512);
+
+        float _holdLeft;
+        bool _narrating;
+
+        public string Headline
+        {
+            get { return First(_headlines); }
+        }
+
+        public string Body
+        {
+            get { return First(_bodies); }
+        }
+
+        public string Readout
+        {
+            get { return First(_readouts); }
+        }
+
+        /// <summary>How many surfaces show the objective.</summary>
+        public int SurfaceCount
+        {
+            get { return _bodies.Length; }
+        }
+
+        static string First(TMP_Text[] surfaces)
+        {
+            return surfaces.Length > 0 && surfaces[0] != null ? surfaces[0].text : null;
+        }
+
+        static void Write(TMP_Text[] surfaces, string text)
+        {
+            for (int i = 0; i < surfaces.Length; i++)
+            {
+                if (surfaces[i] != null) surfaces[i].text = text;
+            }
+        }
+
+        void OnEnable()
+        {
+            if (_lab != null)
+            {
+                _lab.Changed += OnTreeChanged;
+                if (_lab.View != null)
+                {
+                    _lab.View.StepShown += OnStep;
+                    _lab.View.StepsFinished += OnStepsFinished;
+                }
+            }
+
+            if (_bin != null)
+            {
+                _bin.PickedUp += OnPickedUp;
+                _bin.AimChanged += OnAimChanged;
+                _bin.Dropped += OnDropped;
+            }
+        }
+
+        void OnDisable()
+        {
+            if (_lab != null)
+            {
+                _lab.Changed -= OnTreeChanged;
+                if (_lab.View != null)
+                {
+                    _lab.View.StepShown -= OnStep;
+                    _lab.View.StepsFinished -= OnStepsFinished;
+                }
+            }
+
+            if (_bin != null)
+            {
+                _bin.PickedUp -= OnPickedUp;
+                _bin.AimChanged -= OnAimChanged;
+                _bin.Dropped -= OnDropped;
+            }
+        }
+
+        void Start()
+        {
+            ShowObjective();
+            OnTreeChanged();
+        }
+
+        void Update()
+        {
+            if (_holdLeft <= 0f) return;
+
+            _holdLeft -= Time.deltaTime;
+            if (_holdLeft > 0f) return;
+
+            if (_bin == null || _bin.Carried == null) ShowObjective();
+        }
+
+        // ------------------------------------------------------------- objective
+
+        void ShowObjective()
+        {
+            _holdLeft = 0f;
+            _narrating = false;
+
+            if (_bin != null && _bin.Waiting == 0)
+            {
+                Set("Every value is in the tree",
+                    "Each one had exactly one place it could go, and you found every one.");
+                return;
+            }
+
+            Set("Pick up a number",
+                "Aim at an orb in the bin and hold " + GrabWords() + ".\n" +
+                "Every value has exactly one place it can go in this tree.");
+        }
+
+        void OnPickedUp(BinOrb orb)
+        {
+            _holdLeft = 0f;
+            _narrating = false;
+
+            Set("Where does " + orb.Value + " go?", CarryHint(orb, null));
+        }
+
+        void OnAimChanged(BinOrb orb, int slot)
+        {
+            if (_bin == null || _bin.Slots == null) return;
+
+            string lined = null;
+            if (slot >= 0)
+            {
+                EmptySlot target = _bin.Slots.SlotAt(slot);
+                lined = "This ring takes " + BstRules.DescribeInterval(target.Low, target.High) + ".";
+            }
+
+            Write(_bodies, CarryHint(orb, lined));
+        }
+
+        static string CarryHint(BinOrb orb, string lined)
+        {
+            return "Each ring takes one range of values. Only one contains " + orb.Value +
+                   ": the big ring.\n" +
+                   (lined ?? "Line " + orb.Value + " up with a ring and let go.");
+        }
+
+        void OnDropped(BinOrb orb, DropOutcome outcome, string reason)
+        {
+            switch (outcome)
+            {
+                case DropOutcome.Placed:
+                    // The body is already filling in, beat by beat, as the comparisons
+                    // that led it to its slot play back.
+                    Write(_headlines, orb.Value + " is in the tree");
+                    break;
+
+                case DropOutcome.Refused:
+                    Set("Not there", reason + "\n" + orb.Value + " went back to the bin.");
+                    _holdLeft = _resultHold;
+                    break;
+
+                default:
+                    Set("Not placed", orb.Value + " was not lined up with a ring, so it went back.");
+                    _holdLeft = _resultHold;
+                    break;
+            }
+        }
+
+        // ------------------------------------------------------------- narration
+
+        /// <summary>
+        /// Any change the tree plays back is narrated here, a line per beat. The first beat
+        /// of a playback starts the text afresh: it arrives while the change is still being
+        /// made, before whoever made it has said so.
+        /// </summary>
+        void OnStep(TreeStep step)
+        {
+            // Picking the next value up before the last one finished narrating: what to do
+            // with the new one matters more than the end of the old story.
+            if (_bin != null && _bin.Carried != null) return;
+
+            if (_lab.View.CurrentBeat == 0 || !_narrating)
+            {
+                _narrating = true;
+                _holdLeft = 0f;
+                _text.Length = 0;
+            }
+
+            string line = step.Caption;
+            if (step.Kind == StepKind.Attach && line == null) line = DescribeAttach(step);
+            if (string.IsNullOrEmpty(line)) return;
+
+            if (_text.Length > 0) _text.Append('\n');
+            _text.Append(line);
+            Write(_bodies, _text.ToString());
+        }
+
+        void OnStepsFinished()
+        {
+            if (!_narrating) return;
+            _narrating = false;
+            _holdLeft = _resultHold;
+        }
+
+        string DescribeAttach(TreeStep step)
+        {
+            if (_lab == null) return null;
+
+            BstNode node = _lab.Tree.GetById(step.NodeId);
+            if (node == null || node.Parent == null) return null;
+
+            return node.Value + " hangs " + (node.IsLeftChild ? "left" : "right") + " of " + node.Parent.Value + ".";
+        }
+
+        // ---------------------------------------------------------------- readout
+
+        void OnTreeChanged()
+        {
+            if (_lab == null || _lab.Tree == null) return;
+
+            BinarySearchTree tree = _lab.Tree;
+            Write(_readouts, tree.Count + " nodes    height " + tree.Height + "    " +
+                             (tree.IsBalanced ? "balanced" : "not balanced"));
+        }
+
+        // ---------------------------------------------------------------- helpers
+
+        void Set(string headline, string body)
+        {
+            Write(_headlines, headline);
+            Write(_bodies, body);
+        }
+
+        static string GrabWords()
+        {
+            PivotActions actions = PivotActions.Instance;
+            return actions != null ? PivotActions.Describe(actions.Grab) : "grab";
+        }
+
+#if UNITY_EDITOR
+        public void EditorBind(TreeLab lab, OrbBin bin, TMP_Text[] headlines, TMP_Text[] bodies, TMP_Text[] readouts)
+        {
+            _lab = lab;
+            _bin = bin;
+            _headlines = headlines;
+            _bodies = bodies;
+            _readouts = readouts;
+        }
+#endif
+    }
+}

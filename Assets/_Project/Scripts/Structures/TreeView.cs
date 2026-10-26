@@ -93,6 +93,12 @@ namespace Pivot.Structures
             get { return _beat >= 0; }
         }
 
+        /// <summary>Which beat of the current playback is showing, from 0, or -1 when none is.</summary>
+        public int CurrentBeat
+        {
+            get { return _beat; }
+        }
+
         /// <summary>Raised as each beat of a narrated change is shown.</summary>
         public event Action<TreeStep> StepShown;
 

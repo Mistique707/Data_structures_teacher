@@ -242,6 +242,55 @@ namespace Pivot.PlayTests
         }
 
         /// <summary>
+        /// The console has to say what to do at every point of the loop, in the words the
+        /// rules use: pick up, carry, the range the lined-up ring takes, the refusal as the
+        /// rules word it, and the comparisons that took an inserted value to its slot.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheConsoleSaysWhatToDoAtEveryStep()
+        {
+            yield return Open();
+            Pivot.UI.LabConsole console = Object.FindAnyObjectByType<Pivot.UI.LabConsole>();
+            Assert.IsNotNull(console, "No console in the running scene.");
+            Assert.GreaterOrEqual(console.SurfaceCount, 2,
+                "The objective should be on the console in the room and on the desktop screen.");
+
+            Assert.AreEqual("Pick up a number", console.Headline);
+            StringAssert.Contains(PivotActions.Describe(PivotActions.Instance.Grab), console.Body,
+                "The first instruction should name the grab key, read from the bindings.");
+            Assert.AreEqual("7 nodes    height 2    balanced", console.Readout);
+
+            // Carrying.
+            yield return PickUp(45);
+            Assert.AreEqual("Where does 45 go?", console.Headline);
+
+            yield return LineUpWith(SlotIndex(60, ChildSide.Left));
+            StringAssert.Contains("This ring takes values between 50 and 60.", console.Body);
+
+            // Refused, in the rules' own words.
+            yield return LetGo();
+            Assert.AreEqual("Not there", console.Headline);
+            StringAssert.StartsWith("45 can't go here — this slot only accepts values between 50 and 60.",
+                console.Body);
+
+            // Placed, with the path that led there played back a line per beat.
+            yield return Seconds(0.6f);
+            yield return Place(45);
+            Assert.AreEqual("45 is in the tree", console.Headline);
+
+            yield return Until(() => console.Body.Contains("45 hangs right of 40."), 4f,
+                () => "The insert was never narrated to its end. The console reads:\n" + console.Body);
+
+            string[] lines = console.Body.Split('\n');
+            Assert.AreEqual(4, lines.Length, "Expected three comparisons and where it hangs:\n" + console.Body);
+            Assert.AreEqual("45 < 50  → left", lines[0]);
+            Assert.AreEqual("45 > 30  → right", lines[1]);
+            Assert.AreEqual("45 > 40  → right", lines[2]);
+
+            Assert.AreEqual("8 nodes    height 3    balanced", console.Readout);
+        }
+
+        /// <summary>
         /// The whole bin, by hand, one value at a time. Every value lands somewhere it is
         /// legal, the result is a valid search tree, and with these values in this order
         /// it is a perfect tree of fifteen.
