@@ -169,11 +169,18 @@ namespace Pivot.Interaction
             base.OnSelectEntering(args);
 
             // Pick the object up at the distance it already is, so it does not jump
-            // towards or away from the camera the instant it is grabbed.
-            if (_camera != null && args.interactableObject != null)
+            // towards or away from the camera the instant it is grabbed. Measured from
+            // where the ray starts, which is where the attach point is pushed out from,
+            // to the point the ray hit, which is where dynamic attach holds the object.
+            // Measuring from the camera to the object's centre instead put it about a
+            // fifth of a metre further away on every pickup.
+            if (args.interactableObject != null)
             {
-                Vector3 toObject = args.interactableObject.transform.position - _camera.transform.position;
-                _holdDistance = Mathf.Clamp(toObject.magnitude, _minHoldDistance, _maxHoldDistance);
+                RaycastHit hit;
+                float distance = TryGetCurrent3DRaycastHit(out hit)
+                    ? hit.distance
+                    : Vector3.Distance(transform.position, args.interactableObject.transform.position);
+                _holdDistance = Mathf.Clamp(distance, _minHoldDistance, _maxHoldDistance);
             }
         }
 

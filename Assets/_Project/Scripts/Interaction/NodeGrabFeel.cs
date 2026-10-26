@@ -87,11 +87,13 @@ namespace Pivot.Interaction
             if (_body == null) return;
 
             TweenRunner runner = TweenRunner.Instance;
-            AnimationCurve curve = _theme != null ? _theme.Squash : null;
+            // An ease-out that arrives and stays. The theme's Squash curve goes out and
+            // back to zero, which is right for a punch and wrong here: a ScaleTo shaped by
+            // it ends where it started, so the node used to stay squashed for the whole
+            // time it was held.
+            AnimationCurve curve = _theme != null ? _theme.Reflow : null;
 
-            // Squash first, then settle to the carried size. Two tweens on the same
-            // transform on purpose: the second replaces the first as it finishes, which
-            // is what gives the shape a beat rather than a single ramp.
+            // Squash first, then settle to the carried size.
             runner.Cancel(_body, TweenChannel.LocalScale);
             _body.localScale = Vector3.Scale(_rest,
                 new Vector3(1f + _squash, 1f - _squash * 0.8f, 1f + _squash));

@@ -157,6 +157,52 @@ namespace Pivot.PlayTests
                 "The released node stayed where it was dropped instead of returning to its place.");
         }
 
+        /// <summary>
+        /// What is drawn has to be where the node is, and picking it up must not move it.
+        ///
+        /// Both were broken, and neither showed in a transform read from a test. XRI's
+        /// predicted-visuals option was pointed at the node's Body, so just before each
+        /// render it re-posed and re-scaled the sphere, overriding the grab feel's squash
+        /// and held size, and drawing the sphere ahead of its own label and edges whenever
+        /// the hold point moved faster than the physics step. That happens in the
+        /// before-render pass, which batchmode never runs, so the guard is on the cause:
+        /// nothing but the grab feel may drive the Body. And the hold distance was measured
+        /// from the camera rather than from where the ray starts, so every pickup pushed
+        /// the node about a fifth of a metre away.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AHeldNodeIsDrawnWhereItIsAndDoesNotJumpOnPickup()
+        {
+            yield return LoadAndAim();
+
+            Assert.IsNull(_node.predictedVisualsTransform,
+                "XRI is set to drive '" + (_node.predictedVisualsTransform != null ? _node.predictedVisualsTransform.name : "") +
+                "' while the node is held; it fights the grab feel and draws the bubble away from the node.");
+            Assert.AreEqual(XRBaseInteractable.MovementType.Instantaneous, _node.movementType,
+                "A rigidbody movement type updates at the physics rate, which stutters between frames " +
+                "unless predicted visuals are on, and those cannot be.");
+
+            Transform eye = RigManager.Instance.ActiveCamera.transform;
+            float reachBefore = Vector3.Distance(eye.position, _node.transform.position);
+
+            _interactor.ForceGrabForTest(true);
+            yield return WaitForSelection(true);
+            Assert.IsTrue(_interactor.hasSelection, "Never picked the node up.");
+
+            yield return new WaitForSeconds(0.4f);
+
+            Transform body = _node.GetComponent<NodeView>().Body;
+            Assert.Less(Vector3.Distance(body.position, _node.transform.position), 0.05f,
+                "While held, the bubble sits away from its own node.");
+
+            float reachAfter = Vector3.Distance(eye.position, _node.transform.position);
+            Assert.That(reachAfter, Is.EqualTo(reachBefore).Within(0.05f),
+                "Picking the node up moved it from " + reachBefore + " m to " + reachAfter + " m away.");
+
+            _interactor.ForceGrabForTest(false);
+            yield return WaitForSelection(false);
+        }
+
         /// <summary>The feel is the phase, so the squash and the spring get asserted too.</summary>
         [UnityTest]
         public IEnumerator PickingUpSquashesAndReleasingSprings()
@@ -182,6 +228,17 @@ namespace Pivot.PlayTests
             Assert.IsTrue(view.IdleSuspended, "Idle should be suspended while carried.");
 
             yield return new WaitForSeconds(0.3f);
+
+            // Then it settles round at the carried size. It used to stay squashed for the
+            // whole hold, because the settle was shaped by a curve that returns to zero.
+            Assert.That(body.localScale.y, Is.EqualTo(body.localScale.x).Within(resting.x * 0.02f),
+                "Still squashed " + body.localScale + " a third of a second into the hold.");
+            Assert.Greater(body.localScale.x, resting.x * 1.05f, "A held node should be drawn slightly larger.");
+
+            // And its number sits outside the larger sphere, not inside it.
+            TMPro.TextMeshPro label = view.GetComponentInChildren<TMPro.TextMeshPro>(true);
+            Assert.Greater(Vector3.Distance(label.transform.position, body.position), body.lossyScale.x * 0.5f,
+                "The held node's number is buried inside its own bubble.");
 
             _interactor.ForceGrabForTest(false);
             yield return null;

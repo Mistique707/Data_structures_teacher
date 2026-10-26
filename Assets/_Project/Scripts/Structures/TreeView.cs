@@ -366,7 +366,6 @@ namespace Pivot.Structures
 
             bool hasViewer = _viewer != null;
             Vector3 viewerPosition = hasViewer ? _viewer.position : Vector3.zero;
-            float push = _nodeDiameter * _labelPush;
 
             foreach (KeyValuePair<int, NodeView> pair in _nodesById)
             {
@@ -374,7 +373,9 @@ namespace Pivot.Structures
                 if (node == null) continue;
 
                 node.ApplyIdle(_idleTime, _theme);
-                if (hasViewer) node.FaceLabel(viewerPosition, push);
+                // Pushed out by the body's current size, not its resting one, or a held
+                // node, which is drawn larger, swallows its own number.
+                if (hasViewer) node.FaceLabel(viewerPosition, node.Body.lossyScale.x * _labelPush);
             }
 
             foreach (KeyValuePair<long, EdgeView> pair in _edgesByPair)
