@@ -86,6 +86,45 @@ namespace Pivot.Core
         }
 
         /// <summary>
+        /// Whether a bare value may be placed into an empty slot, and if not, the same
+        /// sentence a dragged node carrying that value would have been refused with.
+        ///
+        /// Inserting from the bin has nothing to check yet: the drop rules all key off a
+        /// node id, and a value waiting in the bin is not in the tree. This expresses the
+        /// same two rules — the slot must be free, and the value must sit inside the
+        /// interval the slot inherits — over a value rather than a node. The wording is
+        /// deliberately identical to SearchPropertyRule's single-value case, and a test
+        /// pins the two together so they cannot drift apart.
+        /// </summary>
+        public static ValidationResult CheckValueIntoSlot(
+            IStructureModel model, int value, int parentId, ChildSide side)
+        {
+            if (parentId == 0)
+            {
+                return model.RootId == 0
+                    ? ValidationResult.Valid
+                    : ValidationResult.Invalid(
+                        "The tree already has a root; " + value + " has to hang off a node.");
+            }
+
+            int occupant = model.ChildOf(parentId, side);
+            if (occupant != 0)
+            {
+                return ValidationResult.Invalid(
+                    "The " + SideWord(side) + " slot under " + model.ValueOf(parentId) +
+                    " already holds " + model.ValueOf(occupant) + ".");
+            }
+
+            int low, high;
+            SlotBounds(model, parentId, side, 0, out low, out high);
+            if (value > low && value < high) return ValidationResult.Valid;
+
+            return ValidationResult.Invalid(
+                value + " can't go here — this slot only accepts " +
+                DescribeInterval(low, high) + ".");
+        }
+
+        /// <summary>
         /// Labels an empty slot with what it will accept, with no drag in progress.
         /// This is what makes pulling a node out a probe: the holes it leaves behind
         /// announce their own intervals, and it becomes obvious that they tile the
