@@ -63,13 +63,16 @@ namespace Pivot.Interaction
         [SerializeField] float _minPitch = -85f;
         [SerializeField] float _maxPitch = 85f;
 
+        // Closer to the target than this and the stance is simply there. Far below
+        // the thickness of a pixel at any sane view distance.
+        const float StanceArrivalEpsilon = 0.0005f;
+
         CharacterController _controller;
         Vector3 _velocity;
         float _fallSpeed;
         float _yaw;
         float _pitch;
         float _eyeHeight;
-        float _eyeVelocity;
 
         Vector2? _forcedMove;
         float _forcedLift;
@@ -213,7 +216,18 @@ namespace Pivot.Interaction
             if (lift > 0.01f) target += _stretchRise * lift;
             else if (lift < -0.01f) target += _crouchDrop * lift;
 
-            _eyeHeight = Mathf.SmoothDamp(_eyeHeight, target, ref _eyeVelocity, _stanceSettle);
+            // An exact exponential approach rather than SmoothDamp. Two steps of dt
+            // move the eyes exactly as far as one step of 2*dt, so where they are after
+            // a given number of SECONDS does not depend on how many frames those seconds
+            // took. SmoothDamp is only approximately frame-rate independent, and being
+            // asymptotic it never actually arrives, so "has it sprung back?" never had
+            // an answer that was quite true.
+            float rate = 1f - Mathf.Exp(-Time.deltaTime / Mathf.Max(_stanceSettle, 0.001f));
+            _eyeHeight = Mathf.Lerp(_eyeHeight, target, rate);
+
+            // ...and then arrive, rather than sitting a few microns short of standing
+            // for ever.
+            if (Mathf.Abs(_eyeHeight - target) < StanceArrivalEpsilon) _eyeHeight = target;
 
             Vector3 local = _head.localPosition;
             local.y = _eyeHeight;

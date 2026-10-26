@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using NUnit.Framework;
 using Pivot.Interaction;
@@ -6,8 +7,10 @@ using Pivot.UI;
 using Pivot.Utils;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
 
 namespace Pivot.PlayTests
 {
@@ -52,6 +55,142 @@ namespace Pivot.PlayTests
             DesktopLocomotion locomotion = Object.FindAnyObjectByType<DesktopLocomotion>();
             Assert.IsNotNull(locomotion, "No desktop rig in the running scene.");
             return locomotion;
+        }
+
+        /// <summary>
+        /// Waits until a condition holds, budgeted in SECONDS of game time, and fails
+        /// with the message the caller builds if the budget runs out.
+        ///
+        /// Frames are not a unit. Batchmode runs them as fast as the machine allows, so
+        /// "wait 30 frames" is a different amount of time on every run and on every
+        /// machine. The failure message is a delegate so it reports the state at the
+        /// moment of failure rather than the state before the wait began.
+        /// </summary>
+        static IEnumerator Until(Func<bool> condition, float budgetSeconds, Func<string> failure)
+        {
+            float deadline = Time.time + budgetSeconds;
+            while (Time.time < deadline)
+            {
+                if (condition()) yield break;
+                yield return null;
+            }
+
+            if (!condition())
+            {
+                Assert.Fail(failure() + "  (waited " + budgetSeconds.ToString("0.##") + " s)");
+            }
+        }
+
+        /// <summary>Waits a number of seconds of game time.</summary>
+        static IEnumerator Seconds(float seconds)
+        {
+            float deadline = Time.time + seconds;
+            while (Time.time < deadline) yield return null;
+        }
+
+        /// <summary>
+        /// Drives one button edge and does not return until the input layer has seen it.
+        ///
+        /// Inside a [UnityTest] this is not optional. InputTestFixture.Set forces
+        /// queueEventOnly when IsUnityTest() is true, so Press and Release never run
+        /// InputSystem.Update themselves — they only queue, and the player loop delivers
+        /// whenever it next pumps input. The event is stamped from InputTestRuntime's
+        /// own clock, which advances a flat 1/60 s per input update rather than with
+        /// Time.time; in batchmode, where frames run as fast as the machine allows, an
+        /// edge queued too soon after the previous one carries a timestamp the device
+        /// has already passed and is dropped as outdated.
+        ///
+        /// That is the test runtime's clock, not a bug in the game: real events arrive
+        /// with real monotonic timestamps. But it made the crouch test a coin toss —
+        /// 12 of 50 runs failed with the release simply never arriving. So queue the
+        /// edge, wait for it, and queue it again if it never landed. If it still never
+        /// lands the binding really is wrong, and this says so.
+        /// </summary>
+        IEnumerator Edge(ButtonControl button, bool press, Func<bool> landed, string what)
+        {
+            const int Attempts = 8;
+            const float PerAttempt = 0.25f;
+
+            for (int attempt = 0; attempt < Attempts; attempt++)
+            {
+                if (press) Press(button); else Release(button);
+
+                float deadline = Time.time + PerAttempt;
+                while (Time.time < deadline)
+                {
+                    if (landed()) yield break;
+                    yield return null;
+                }
+            }
+
+            Assert.Fail(what + " never reached the input layer: " + Attempts +
+                        " attempts over " + (Attempts * PerAttempt).ToString("0.#") +
+                        " s of game time.");
+        }
+
+        /// <summary>Presses a button and waits until its action reports it held.</summary>
+        IEnumerator PressAction(ButtonControl button, InputAction action, string name)
+        {
+            yield return Edge(button, true, () => action.IsPressed(), "The " + name + " press");
+        }
+
+        /// <summary>Releases a button and waits until its action reports it let go.</summary>
+        IEnumerator ReleaseAction(ButtonControl button, InputAction action, string name)
+        {
+            yield return Edge(button, false, () => !action.IsPressed(), "The " + name + " release");
+        }
+
+        /// <summary>A confirmed press followed by a confirmed release.</summary>
+        IEnumerator Tap(ButtonControl button, InputAction action, string name)
+        {
+            yield return PressAction(button, action, name);
+            yield return ReleaseAction(button, action, name);
+        }
+
+        /// <summary>Elevate is an axis rather than a button, so it is confirmed by value.</summary>
+        IEnumerator ElevateEdge(ButtonControl button, bool press, Func<float, bool> reads, string what)
+        {
+            InputAction elevate = PivotActions.Instance.Elevate;
+            yield return Edge(button, press, () => reads(elevate.ReadValue<float>()), what);
+        }
+
+        /// <summary>
+        /// Puts the rig squarely in front of a node and leaves the CharacterController
+        /// disabled so that it stays there.
+        ///
+        /// The tree hangs in the air above the bench, so standing "in front of" a node
+        /// means standing in the air too. With the controller enabled the rig starts
+        /// falling immediately, and whether the ray still finds the node comes down to
+        /// how long the test takes to reach the click. These tests only passed because
+        /// they counted frames and batchmode frames are short; measured in seconds, the
+        /// rig falls far enough to miss. Gravity is not what is under test here.
+        ///
+        /// The camera is placed at the node's own height rather than at a hardcoded eye
+        /// height, so it stays aimed if the rig is ever authored differently.
+        /// </summary>
+        static void AimAt(DesktopLocomotion rig, NodeView node)
+        {
+            CharacterController controller = rig.GetComponent<CharacterController>();
+            controller.enabled = false;
+
+            Transform head = RigManager.Instance.ActiveCamera.transform;
+            rig.transform.position =
+                node.transform.position - new Vector3(0f, head.localPosition.y, 0.9f);
+            rig.transform.rotation = Quaternion.identity;
+            head.localRotation = Quaternion.identity;
+        }
+
+        /// <summary>The authored node with this name, or a failure naming what is there.</summary>
+        static NodeView FindNode(string name)
+        {
+            NodeView[] all = Object.FindObjectsByType<NodeView>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (all[i].name == name) return all[i];
+            }
+
+            Assert.Fail("No node called '" + name + "' in the running scene (" + all.Length + " present).");
+            return null;
         }
 
         /// <summary>Feeds mouse motion the way the hardware would: a delta per frame.</summary>
@@ -141,20 +280,15 @@ namespace Pivot.PlayTests
             Cursor.lockState = CursorLockMode.Locked;
             yield return null;
 
-            Press(_keyboard.escapeKey);
-            yield return null;
-            Release(_keyboard.escapeKey);
-            yield return null;
-
             DesktopLocomotion rig = Locomotion();
-            Assert.IsFalse(rig.Captured, "Escape did not release the cursor.");
 
-            Press(_mouse.leftButton);
-            yield return null;
-            Release(_mouse.leftButton);
-            yield return null;
+            yield return Tap(_keyboard.escapeKey, PivotActions.Instance.Menu, "Escape");
+            yield return Until(() => !rig.Captured, 1f,
+                () => "Escape did not release the cursor.");
 
-            Assert.IsTrue(rig.Captured, "Clicking back into the view did not recapture the cursor.");
+            yield return Tap(_mouse.leftButton, PivotActions.Instance.Grab, "recapture click");
+            yield return Until(() => rig.Captured, 1f,
+                () => "Clicking back into the view did not recapture the cursor.");
         }
 
         [UnityTest]
@@ -167,41 +301,28 @@ namespace Pivot.PlayTests
             // Cursor released, then a single click. That click is spent on recapture and
             // must not fall through to a grab even with a node dead centre.
             DesktopLocomotion rig = Locomotion();
-            Press(_keyboard.escapeKey);
-            yield return null;
-            Release(_keyboard.escapeKey);
-            yield return null;
-            Assert.IsFalse(rig.Captured);
+            yield return Tap(_keyboard.escapeKey, PivotActions.Instance.Menu, "Escape");
+            yield return Until(() => !rig.Captured, 1f,
+                () => "Escape did not release the cursor.");
 
-            NodeView root = null;
-            foreach (NodeView node in Object.FindObjectsByType<NodeView>(FindObjectsInactive.Exclude))
-            {
-                if (node.name == "Node 50") root = node;
-            }
-            CharacterController controller = rig.GetComponent<CharacterController>();
-            controller.enabled = false;
-            rig.transform.position = root.transform.position + new Vector3(0f, -1.6f, -0.9f);
-            rig.transform.rotation = Quaternion.identity;
-            RigManager.Instance.ActiveCamera.transform.localRotation = Quaternion.identity;
-            controller.enabled = true;
-            yield return null;
+            AimAt(rig, FindNode("Node 50"));
+            yield return Seconds(0.1f);
 
-            Press(_mouse.leftButton);
-            yield return null;
-            yield return null;
-            Release(_mouse.leftButton);
-            for (int i = 0; i < 4; i++) yield return null;
+            yield return PressAction(_mouse.leftButton, PivotActions.Instance.Grab, "recapture click");
+            yield return Until(() => rig.Captured, 1f, () => "The click did not recapture.");
+            yield return ReleaseAction(_mouse.leftButton, PivotActions.Instance.Grab, "recapture click");
+            yield return Seconds(0.1f);
 
-            Assert.IsTrue(rig.Captured, "The click did not recapture.");
             Assert.IsFalse(interactor.hasSelection,
                 "The click that recaptured the cursor also grabbed something.");
 
             // And the NEXT click, with the cursor already captured, must grab.
-            Press(_mouse.leftButton);
-            for (int i = 0; i < 12 && !interactor.hasSelection; i++) yield return null;
-            Assert.IsTrue(interactor.hasSelection, "A second click, cursor captured, did not grab.");
-            Release(_mouse.leftButton);
-            for (int i = 0; i < 12 && interactor.hasSelection; i++) yield return null;
+            yield return PressAction(_mouse.leftButton, PivotActions.Instance.Grab, "grab click");
+            yield return Until(() => interactor.hasSelection, 1f,
+                () => "A second click, cursor captured, did not grab.");
+            yield return ReleaseAction(_mouse.leftButton, PivotActions.Instance.Grab, "grab click");
+            yield return Until(() => !interactor.hasSelection, 1f,
+                () => "Releasing the button did not drop the node.");
         }
 
         // ----------------------------------------------------------------- stance
@@ -214,21 +335,25 @@ namespace Pivot.PlayTests
 
             float standing = head.localPosition.y;
 
-            Press(_keyboard.leftCtrlKey);
-            yield return new WaitForSeconds(0.5f);
-            float crouched = head.localPosition.y;
+            // Four waits, so four things can fail by name: the press arriving, the
+            // eyes dropping, the release arriving, and the eyes returning. The single
+            // assertion this replaced had to guess between them.
+            yield return ElevateEdge(_keyboard.leftCtrlKey, true, v => v < -0.5f, "The crouch press");
 
-            Assert.Less(crouched, standing - 0.3f,
-                "Holding crouch only dropped the eyes " + (standing - crouched) + " m.");
+            yield return Until(
+                () => head.localPosition.y < standing - 0.3f, 1f,
+                () => "Holding crouch dropped the eyes only " +
+                      (standing - head.localPosition.y) + " m.");
 
-            Release(_keyboard.leftCtrlKey);
-            yield return new WaitForSeconds(0.6f);
+            yield return ElevateEdge(_keyboard.leftCtrlKey, false, v => v > -0.5f, "The crouch release");
 
-            float lift = PivotActions.Instance.Elevate.ReadValue<float>();
-            Assert.That(head.localPosition.y, Is.EqualTo(standing).Within(0.03f),
-                "Eyes did not spring back to standing after releasing crouch. Elevate " +
-                "reads " + lift + " after release; -1 means the input layer still holds the " +
-                "key, 0 means the stance code is not returning.");
+            // From the moment the release lands, the stance gets this long to arrive.
+            // The budget is in seconds because the settle is in seconds; how many frames
+            // that takes is the machine's business, not the test's.
+            yield return Until(
+                () => Mathf.Abs(head.localPosition.y - standing) < 0.01f, 1f,
+                () => "Eyes did not return to standing after the release landed. They sit " +
+                      "at " + head.localPosition.y + "; standing is " + standing + ".");
         }
 
         [UnityTest]
@@ -238,20 +363,25 @@ namespace Pivot.PlayTests
             Transform head = RigManager.Instance.ActiveCamera.transform;
             float standing = head.localPosition.y;
 
-            Press(_keyboard.spaceKey);
-            yield return new WaitForSeconds(0.5f);
-            Assert.Greater(head.localPosition.y, standing + 0.15f, "Space did not raise the eyes.");
+            yield return ElevateEdge(_keyboard.spaceKey, true, v => v > 0.5f, "The stretch press");
 
-            // Held for a long time it must settle, not keep climbing.
-            float atHalfSecond = head.localPosition.y;
-            yield return new WaitForSeconds(1.0f);
-            Assert.That(head.localPosition.y, Is.EqualTo(atHalfSecond).Within(0.02f),
+            // Far longer than the settle, so what is measured next is a resting height
+            // rather than a moment during the rise.
+            yield return Seconds(1.5f);
+            float settled = head.localPosition.y;
+            Assert.Greater(settled, standing + 0.15f, "Space did not raise the eyes.");
+
+            // Held, it must stay where it stopped. A hover would keep climbing.
+            yield return Seconds(1f);
+            Assert.That(head.localPosition.y, Is.EqualTo(settled).Within(0.002f),
                 "Holding Space kept climbing; that is a hover, not a stretch.");
 
-            Release(_keyboard.spaceKey);
-            yield return new WaitForSeconds(0.6f);
-            Assert.That(head.localPosition.y, Is.EqualTo(standing).Within(0.03f),
-                "Eyes did not return to standing after releasing Space.");
+            yield return ElevateEdge(_keyboard.spaceKey, false, v => v < 0.5f, "The stretch release");
+
+            yield return Until(
+                () => Mathf.Abs(head.localPosition.y - standing) < 0.01f, 1f,
+                () => "Eyes did not return to standing after releasing Space. They sit at " +
+                      head.localPosition.y + "; standing is " + standing + ".");
         }
 
         // ------------------------------------------------------------- framing
@@ -271,11 +401,8 @@ namespace Pivot.PlayTests
             controller.enabled = true;
             yield return null;
 
-            Press(_keyboard.fKey);
-            yield return null;
-            Release(_keyboard.fKey);
-            yield return null;
-            yield return null;
+            yield return Tap(_keyboard.fKey, PivotActions.Instance.FrameTree, "F");
+            yield return Seconds(0.1f);
 
             Camera camera = RigManager.Instance.ActiveCamera;
             NodeView[] nodes = Object.FindObjectsByType<NodeView>(FindObjectsInactive.Exclude);
@@ -301,19 +428,13 @@ namespace Pivot.PlayTests
 
             bool before = help.IsVisible;
 
-            Press(_keyboard.f1Key);
-            yield return null;
-            Release(_keyboard.f1Key);
-            yield return null;
+            yield return Tap(_keyboard.f1Key, PivotActions.Instance.Help, "F1");
+            yield return Until(() => help.IsVisible != before, 1f,
+                () => "F1 did not toggle the help overlay.");
 
-            Assert.AreNotEqual(before, help.IsVisible, "F1 did not toggle the help overlay.");
-
-            Press(_keyboard.f1Key);
-            yield return null;
-            Release(_keyboard.f1Key);
-            yield return null;
-
-            Assert.AreEqual(before, help.IsVisible, "A second F1 did not toggle it back.");
+            yield return Tap(_keyboard.f1Key, PivotActions.Instance.Help, "F1");
+            yield return Until(() => help.IsVisible == before, 1f,
+                () => "A second F1 did not toggle it back.");
         }
 
         [UnityTest]
@@ -351,27 +472,13 @@ namespace Pivot.PlayTests
             DesktopLocomotion rig = Locomotion();
 
             // Stand squarely in front of the root, then grab it through the real button.
-            NodeView root = null;
-            foreach (NodeView node in Object.FindObjectsByType<NodeView>(FindObjectsInactive.Exclude))
-            {
-                if (node.name == "Node 50") root = node;
-            }
-
-            Assert.IsNotNull(root);
-
-            CharacterController controller = rig.GetComponent<CharacterController>();
-            controller.enabled = false;
-            rig.transform.position = root.transform.position + new Vector3(0f, -1.6f, -0.9f);
-            rig.transform.rotation = Quaternion.identity;
-            RigManager.Instance.ActiveCamera.transform.localRotation = Quaternion.identity;
-            controller.enabled = true;
-            yield return null;
-            yield return null;
+            AimAt(rig, FindNode("Node 50"));
+            yield return Seconds(0.1f);
             Assert.IsTrue(rig.Captured, "Cursor should be captured on Play.");
 
-            Press(_mouse.leftButton);
-            for (int i = 0; i < 12 && !interactor.hasSelection; i++) yield return null;
-            Assert.IsTrue(interactor.hasSelection, "Left button did not grab the node in front of the camera.");
+            yield return PressAction(_mouse.leftButton, PivotActions.Instance.Grab, "grab click");
+            yield return Until(() => interactor.hasSelection, 1f,
+                () => "Left button did not grab the node in front of the camera.");
 
             float before = interactor.HoldDistance;
 
@@ -383,9 +490,9 @@ namespace Pivot.PlayTests
             Assert.Greater(interactor.HoldDistance, before,
                 "Scrolling up while holding did not push the node further away.");
 
-            Release(_mouse.leftButton);
-            for (int i = 0; i < 12 && interactor.hasSelection; i++) yield return null;
-            Assert.IsFalse(interactor.hasSelection, "Releasing the button did not drop the node.");
+            yield return ReleaseAction(_mouse.leftButton, PivotActions.Instance.Grab, "grab click");
+            yield return Until(() => !interactor.hasSelection, 1f,
+                () => "Releasing the button did not drop the node.");
         }
     }
 }
