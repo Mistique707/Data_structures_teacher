@@ -214,6 +214,117 @@ namespace Pivot.PlayTests
             AssertNoErrors();
         }
 
+        // ---------------------------------------------------------------- live model
+
+        static readonly int[] Seed = { 50, 30, 70, 20, 40, 60, 80 };
+
+        static TreeLab Lab()
+        {
+            TreeLab lab = Object.FindAnyObjectByType<TreeLab>();
+            Assert.IsNotNull(lab, "No TreeLab in the running scene, so nothing owns a model.");
+            return lab;
+        }
+
+        static string LabelOf(NodeView view)
+        {
+            TMPro.TextMeshPro label = view.GetComponentInChildren<TMPro.TextMeshPro>(true);
+            return label != null ? label.text : null;
+        }
+
+        /// <summary>
+        /// The seed tree is authored as real spheres, and the model builds the same tree
+        /// with the same ids. The first reconcile has to recognise every sphere rather
+        /// than replace it, and must not move one: pressing Play looks exactly like the
+        /// scene in the Editor.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheLiveModelAdoptsTheAuthoredTreeWithoutMovingIt()
+        {
+            yield return LoadLab();
+            TreeLab lab = Lab();
+
+            Assert.AreEqual(7, lab.Count, "The live model should hold the seven seed values.");
+            Assert.AreEqual(7, lab.View.NodeCount, "The view should be showing exactly the seven seed nodes.");
+
+            Vector3[] atLoad = new Vector3[Seed.Length];
+            for (int i = 0; i < Seed.Length; i++)
+            {
+                int id = i + 1;
+                NodeView view;
+                Assert.IsTrue(lab.View.TryGetNode(id, out view), "The view has no node for id " + id + ".");
+
+                // Adopted, not spawned: pooled nodes are clones, authored ones carry their name.
+                Assert.AreEqual("Node " + Seed[i], view.name,
+                    "Id " + id + " is drawn by '" + view.name + "', not the authored sphere.");
+                Assert.AreEqual(Seed[i], lab.Tree.GetById(id).Value);
+
+                Assert.That(Vector3.Distance(view.transform.localPosition, view.BasePosition), Is.LessThan(1e-4f),
+                    "'" + view.name + "' is not where the live layout puts it: it would jump on Play.");
+                atLoad[i] = view.transform.localPosition;
+            }
+
+            yield return new WaitForSeconds(0.6f);
+
+            for (int i = 0; i < Seed.Length; i++)
+            {
+                NodeView view;
+                lab.View.TryGetNode(i + 1, out view);
+                Assert.That(Vector3.Distance(view.transform.localPosition, atLoad[i]), Is.LessThan(1e-4f),
+                    "'" + view.name + "' moved after load with nothing having changed.");
+            }
+
+            AssertNoErrors();
+        }
+
+        /// <summary>
+        /// The view is reconciling against a live model, not displaying a picture: change
+        /// the model and the scene follows, by id, with the new node hanging where a binary
+        /// search tree puts it.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator InsertingIntoTheLiveModelGrowsTheTreeOnScreen()
+        {
+            yield return LoadLab();
+            TreeLab lab = Lab();
+
+            int id;
+            Assert.IsTrue(lab.TryInsert(45, out id), "Inserting 45 into the seed tree was refused.");
+            Assert.AreEqual(8, id, "Ids are handed out in order, so 45 should be node 8.");
+            Assert.AreEqual(8, lab.Count);
+
+            yield return new WaitForSeconds(1f);
+
+            NodeView inserted;
+            Assert.IsTrue(lab.View.TryGetNode(id, out inserted), "The view never drew node 8.");
+            Assert.IsTrue(inserted.isActiveAndEnabled);
+            Assert.AreEqual("45", LabelOf(inserted), "Node 8 is labelled '" + LabelOf(inserted) + "'.");
+
+            NodeView forty;
+            lab.View.TryGetNode(5, out forty);
+            Assert.AreEqual(5, lab.Tree.GetById(id).Parent.Id, "45 should hang under 40.");
+
+            Vector3 local = inserted.transform.localPosition;
+            Assert.That(Vector3.Distance(local, inserted.BasePosition), Is.LessThan(0.01f),
+                "Node 8 never arrived at its place in the layout.");
+            Assert.Greater(local.x, forty.transform.localPosition.x, "45 should sit to the right of 40.");
+            Assert.Less(local.y, forty.transform.localPosition.y, "45 should sit a level below 40.");
+
+            bool edge = false;
+            foreach (EdgeView candidate in Object.FindObjectsByType<EdgeView>(FindObjectsInactive.Exclude))
+            {
+                if (candidate.ParentId == 5 && candidate.ChildId == id) edge = true;
+            }
+
+            Assert.IsTrue(edge, "No edge was drawn from 40 down to 45.");
+
+            // Deep enough now that the tree has to lift to keep its slots clear of the bench.
+            NodeView root;
+            lab.View.TryGetNode(1, out root);
+            Assert.Greater(root.BasePosition.y, 0.01f, "A height-3 tree should have been lifted a level.");
+
+            AssertNoErrors();
+        }
+
         [UnityTest]
         public IEnumerator FramingTheTreeLooksAtIt()
         {

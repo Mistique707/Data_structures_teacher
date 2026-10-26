@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Pivot.Core;
 using Pivot.Utils;
@@ -52,6 +53,15 @@ namespace Pivot.Structures
         readonly List<long> _retiredEdges = new List<long>(16);
         readonly Dictionary<int, LayoutPoint> _layout = new Dictionary<int, LayoutPoint>(64);
 
+        // Narrated playback. Copied out of the caller's list so the model can change again
+        // mid-playback without the beats changing underneath.
+        readonly List<TreeStep> _beats = new List<TreeStep>(32);
+        int _beat = -1;
+        float _beatLeft;
+        float _beatLength;
+        int _litNode;
+        EdgeView _pulsing;
+
         Transform _viewer;
         float _idleTime;
 
@@ -64,6 +74,30 @@ namespace Pivot.Structures
         {
             get { return _nodeDiameter * 0.5f; }
         }
+
+        /// <summary>The space layout positions live in. <see cref="WorldPosition"/> is local to this.</summary>
+        public Transform NodeRoot
+        {
+            get { return _nodeRoot != null ? _nodeRoot : transform; }
+        }
+
+        /// <summary>Nodes currently on screen, keyed by model id.</summary>
+        public int NodeCount
+        {
+            get { return _nodesById.Count; }
+        }
+
+        /// <summary>True while a narrated change is being played back beat by beat.</summary>
+        public bool IsPlayingSteps
+        {
+            get { return _beat >= 0; }
+        }
+
+        /// <summary>Raised as each beat of a narrated change is shown.</summary>
+        public event Action<TreeStep> StepShown;
+
+        /// <summary>Raised once the last beat of a narrated change has played.</summary>
+        public event Action StepsFinished;
 
         void Awake()
         {
@@ -124,6 +158,22 @@ namespace Pivot.Structures
             return _nodesById.TryGetValue(nodeId, out view);
         }
 
+        /// <summary>
+        /// Starts a node that was just reconciled into existence from a world point rather
+        /// than from its parent, so a value let go beside its slot is seen to travel the
+        /// last stretch into it instead of appearing somewhere else.
+        /// </summary>
+        public void LaunchFrom(int nodeId, Vector3 worldPosition)
+        {
+            NodeView view;
+            if (!_nodesById.TryGetValue(nodeId, out view)) return;
+
+            view.transform.position = worldPosition;
+            TweenRunner.Instance.Move(view.transform, view.BasePosition,
+                _theme != null ? _theme.ReflowDuration : 0.4f, _theme != null ? _theme.Reflow : null,
+                null, true);
+        }
+
         // ------------------------------------------------------------- reconcile
 
         public void Reconcile(IStructureModel model, IReadOnlyDictionary<int, LayoutPoint> layout)
@@ -167,14 +217,16 @@ namespace Pivot.Structures
                 NodeView view;
                 if (_nodesById.TryGetValue(id, out view))
                 {
-                    // Already on screen: move it, never jump it.
+                    // Already on screen: move it, never jump it. Layout positions are local
+                    // to the node root, so the tween is too; a world-space tween here would
+                    // send every node towards the floor the first time the tree changed.
                     view.SetValue(model.ValueOf(id));
                     view.SetColour(colour);
                     view.SetBasePosition(target);
 
                     if ((view.transform.localPosition - target).sqrMagnitude > 1e-6f)
                     {
-                        TweenRunner.Instance.Move(view.transform, target, duration, curve);
+                        TweenRunner.Instance.Move(view.transform, target, duration, curve, null, true);
                     }
 
                     continue;
@@ -192,16 +244,17 @@ namespace Pivot.Structures
                     birth = WorldPosition(parentPoint);
                 }
 
+                // The body keeps the size it was authored at; forcing a base scale of one
+                // here made every spawned node more than three times the size of the seed.
                 view.Acquire(id, model.ValueOf(id), birth, colour, _theme);
-                view.SetBaseScale(Vector3.one);
                 view.SetBasePosition(target);
                 _nodesById[id] = view;
 
-                TweenRunner.Instance.Move(view.transform, target, duration, curve);
+                TweenRunner.Instance.Move(view.transform, target, duration, curve, null, true);
 
                 if (_theme != null)
                 {
-                    TweenRunner.Instance.Punch(view.Body, Vector3.one, _theme.SpawnPunch,
+                    TweenRunner.Instance.Punch(view.Body, view.RestScale, _theme.SpawnPunch,
                         _theme.PopDuration, _theme.Pop);
                 }
             }
@@ -309,6 +362,7 @@ namespace Pivot.Structures
         void LateUpdate()
         {
             _idleTime += Time.deltaTime;
+            AdvanceBeats(Time.deltaTime);
 
             bool hasViewer = _viewer != null;
             Vector3 viewerPosition = hasViewer ? _viewer.position : Vector3.zero;
@@ -343,10 +397,113 @@ namespace Pivot.Structures
 
         // ------------------------------------------------------- IStructureView
 
+        /// <summary>
+        /// Plays a narrated change back one beat at a time: each comparison lights the node
+        /// being compared and runs a pulse down the edge it chose, and the beat that attaches
+        /// the new node lights it in the valid colour. The reconcile has already moved
+        /// everything; this is the explanation of why it went there, delivered at a pace a
+        /// person can follow.
+        /// </summary>
         public void PlaySteps(IReadOnlyList<TreeStep> steps)
         {
-            // Playback lives in the step player, which arrives with the interaction
-            // phase. Until then the reconcile above is what makes changes visible.
+            EndBeat();
+            _beats.Clear();
+
+            if (steps != null)
+            {
+                for (int i = 0; i < steps.Count; i++)
+                {
+                    if (IsBeat(steps[i])) _beats.Add(steps[i]);
+                }
+            }
+
+            _beat = -1;
+            if (_beats.Count == 0) return;
+
+            _beat = 0;
+            ShowBeat();
+        }
+
+        /// <summary>Which steps are worth a beat of the viewer's attention.</summary>
+        static bool IsBeat(TreeStep step)
+        {
+            switch (step.Kind)
+            {
+                case StepKind.Descend:
+                case StepKind.Rotate:
+                case StepKind.Remove:
+                case StepKind.Reject:
+                    return step.Caption != null;
+                case StepKind.Attach:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        void ShowBeat()
+        {
+            TreeStep step = _beats[_beat];
+
+            float speed = TweenRunner.SpeedMultiplier <= 0.01f ? 0.01f : TweenRunner.SpeedMultiplier;
+            _beatLength = (_theme != null ? _theme.StepBeat : 0.55f) / speed;
+            _beatLeft = _beatLength;
+
+            Color tint = Color.white;
+            if (_theme != null)
+            {
+                tint = step.Kind == StepKind.Attach ? _theme.ValidDrop
+                     : step.Kind == StepKind.Reject ? _theme.InvalidDrop
+                     : _theme.ComparisonPath;
+            }
+
+            NodeView node;
+            if (_nodesById.TryGetValue(step.NodeId, out node))
+            {
+                node.SetHighlight(tint, 0.7f);
+                _litNode = step.NodeId;
+            }
+
+            if (step.Kind == StepKind.Descend &&
+                _edgesByPair.TryGetValue(PairKey(step.NodeId, step.OtherId), out _pulsing))
+            {
+                _pulsing.SetPulse(0f, 1f);
+            }
+
+            Action<TreeStep> handler = StepShown;
+            if (handler != null) handler(step);
+        }
+
+        void AdvanceBeats(float deltaTime)
+        {
+            if (_beat < 0) return;
+
+            _beatLeft -= deltaTime;
+            if (_pulsing != null) _pulsing.SetPulse(1f - Mathf.Clamp01(_beatLeft / _beatLength), 1f);
+            if (_beatLeft > 0f) return;
+
+            EndBeat();
+            _beat++;
+
+            if (_beat < _beats.Count)
+            {
+                ShowBeat();
+                return;
+            }
+
+            _beat = -1;
+            Action handler = StepsFinished;
+            if (handler != null) handler();
+        }
+
+        void EndBeat()
+        {
+            NodeView node;
+            if (_litNode != 0 && _nodesById.TryGetValue(_litNode, out node)) node.SetHighlight(Color.white, 0f);
+            _litNode = 0;
+
+            if (_pulsing != null) _pulsing.SetPulse(-0.5f, 0f);
+            _pulsing = null;
         }
 
         public void ShowRejection(int nodeId, string reason)

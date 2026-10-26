@@ -149,6 +149,12 @@ namespace Pivot.PlayTests
             yield return WaitForSelection(false);
 
             Assert.IsFalse(_interactor.hasSelection, "Releasing Grab did not drop the node.");
+
+            // The live layout decides where a tree node sits, so let go it goes back there.
+            NodeView view = _node.GetComponent<NodeView>();
+            yield return new WaitForSeconds(0.8f);
+            Assert.That(Vector3.Distance(view.transform.localPosition, view.BasePosition), Is.LessThan(0.01f),
+                "The released node stayed where it was dropped instead of returning to its place.");
         }
 
         /// <summary>The feel is the phase, so the squash and the spring get asserted too.</summary>

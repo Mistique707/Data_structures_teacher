@@ -4356,6 +4356,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1265303239}
   - component: {fileID: 1265303240}
+  - component: {fileID: 1265303241}
   m_Layer: 0
   m_Name: --- Tree ---
   m_TagString: Untagged
@@ -4372,7 +4373,7 @@ Transform:
   m_GameObject: {fileID: 1265303238}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1.9000001, z: 0.06}
+  m_LocalPosition: {x: 0, y: 2.3, z: 0.06}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -4402,6 +4403,22 @@ MonoBehaviour:
   _labelPush: 0.55
   _prewarmNodes: 24
   _prewarmEdges: 24
+--- !u!114 &1265303241
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1265303238}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5671b4eb4296069498c0fe1b3bb764f0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Pivot.Runtime::Pivot.Structures.TreeLab
+  _config: {fileID: 11400000, guid: f993b7d17df8eb0459884bd9ab5db68c, type: 2}
+  _view: {fileID: 1265303240}
+  _levelsAboveBench: 3
+  _leafSlotSpread: 0.25
 --- !u!1001 &1288030506
 PrefabInstance:
   m_ObjectHideFlags: 0

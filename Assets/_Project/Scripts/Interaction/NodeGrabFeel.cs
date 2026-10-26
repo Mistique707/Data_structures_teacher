@@ -18,8 +18,11 @@ namespace Pivot.Interaction
     /// - <b>Held.</b> Slightly bigger and tinted, so the held node reads as lifted out of
     ///   the tree rather than merely under the cursor.
     /// - <b>Spring on release.</b> An outward overshoot that settles, plus the rotation
-    ///   easing back to upright. Nothing about position: the node stays exactly where it
-    ///   was dropped, because validation and reflow are not this phase.
+    ///   easing back to upright. A node that belongs to the tree also travels back to
+    ///   where the layout puts it: the live model decides where every node sits, so a
+    ///   node pulled out and let go returns to its place rather than staying wherever it
+    ///   was dropped. A value from the bin has no place yet (its id is 0) and is left to
+    ///   the bin to deal with.
     /// </summary>
     [RequireComponent(typeof(XRGrabInteractable))]
     public sealed class NodeGrabFeel : MonoBehaviour
@@ -116,9 +119,15 @@ namespace Pivot.Interaction
                 _theme != null ? _theme.Pop : null);
 
             // Rotation eases back to upright so a node that was tumbled while carried
-            // does not sit crooked. Position is deliberately untouched.
+            // does not sit crooked.
             runner.RotateTo(transform, Quaternion.identity, _uprightDuration,
                 _theme != null ? _theme.Reflow : null);
+
+            if (_view != null && _view.NodeId != 0)
+            {
+                runner.Move(transform, _view.BasePosition, _theme != null ? _theme.ReflowDuration : 0.4f,
+                    _theme != null ? _theme.Reflow : null, null, true);
+            }
 
             if (_view != null) _view.SetHighlight(Color.white, 0f);
 

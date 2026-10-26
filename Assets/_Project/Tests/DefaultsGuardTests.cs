@@ -76,6 +76,18 @@ namespace Pivot.Tests
         }
 
         [Test]
+        public void TreeLabKeepsTheTreeAndItsSlotsAboveTheBench()
+        {
+            Dictionary<string, string> fields = FieldsOfFirst("TreeLab", ScenePath);
+
+            AssertPositive(fields, "_levelsAboveBench",
+                "With no levels above the bench the tree lifts on every change, so the " +
+                "authored seed tree would jump the moment Play starts.");
+            AssertPositive(fields, "_leafSlotSpread",
+                "A zero spread stacks both empty slots of a leaf on top of each other.");
+        }
+
+        [Test]
         public void DesktopRigHasNoZeroedMovementOrLookValue()
         {
             Dictionary<string, string> fields = FieldsOfFirst("DesktopLocomotion", ScenePath);
