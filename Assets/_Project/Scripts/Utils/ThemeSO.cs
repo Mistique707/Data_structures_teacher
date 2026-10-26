@@ -39,6 +39,18 @@ namespace Pivot.Utils
         public Color TraversalPulse = new Color(1.00f, 0.88f, 0.40f);
         public Color ComparisonPath = new Color(1.00f, 0.77f, 0.24f);
 
+        [Header("Lab")]
+        [Tooltip("The crosshair when nothing grabbable is under it.")]
+        public Color Reticle = new Color(1f, 1f, 1f, 0.8f);
+
+        [Tooltip("An empty slot that does not take the carried value. Muted, so the one " +
+                 "that does stands out.")]
+        public Color EmptySlot = new Color(0.52f, 0.55f, 0.78f);
+
+        [Tooltip("A value waiting in the bin. Neutral on purpose: its colour must not hint " +
+                 "at the depth it will end up at.")]
+        public Color BinOrb = new Color(0.86f, 0.87f, 0.95f);
+
         [Header("Edges")]
         public float EdgeRadius = 0.045f;
         [Range(0f, 1f)] public float EdgeGradientBlend = 0.85f;

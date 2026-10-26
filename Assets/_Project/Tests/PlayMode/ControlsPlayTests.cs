@@ -498,6 +498,49 @@ namespace Pivot.PlayTests
             StringAssert.DoesNotContain("Look (toggle)", text, "ToggleLook is listed, and nothing reads it.");
         }
 
+        // ----------------------------------------------------------- crosshair
+
+        /// <summary>
+        /// The crosshair reads the interactor, not the mouse: it says what a click would do
+        /// right now. Driven through the real button and the real Escape, it has to go
+        /// idle over nothing, open over a node, close while holding, and vanish when the
+        /// cursor is released and the ray no longer comes from the screen centre.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheCrosshairShowsWhatAClickWouldGrab()
+        {
+            yield return LoadLab();
+            Crosshair crosshair = Object.FindAnyObjectByType<Crosshair>();
+            Assert.IsNotNull(crosshair, "No crosshair under the desktop rig.");
+
+            DesktopLocomotion rig = Locomotion();
+            MouseRayInteractor interactor = Object.FindAnyObjectByType<MouseRayInteractor>();
+
+            // Facing away from the bench, nothing grabbable is under the centre.
+            CharacterController controller = rig.GetComponent<CharacterController>();
+            controller.enabled = false;
+            rig.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            yield return Until(() => crosshair.Current == Crosshair.State.Idle, 1f,
+                () => "Facing nothing, the crosshair reads " + crosshair.Current + ".");
+
+            AimAt(rig, FindNode("Node 50"));
+            yield return Until(() => crosshair.Current == Crosshair.State.Hover, 1f,
+                () => "Over a node, the crosshair reads " + crosshair.Current + ".");
+
+            yield return PressAction(_mouse.leftButton, PivotActions.Instance.Grab, "grab click");
+            yield return Until(() => interactor.hasSelection, 1f, () => "The click did not grab the node.");
+            yield return Until(() => crosshair.Current == Crosshair.State.Holding, 1f,
+                () => "Holding a node, the crosshair reads " + crosshair.Current + ".");
+
+            yield return ReleaseAction(_mouse.leftButton, PivotActions.Instance.Grab, "grab click");
+            yield return Until(() => crosshair.Current != Crosshair.State.Holding, 1f,
+                () => "Let go, the crosshair still reads Holding.");
+
+            yield return Tap(_keyboard.escapeKey, PivotActions.Instance.Menu, "Escape");
+            yield return Until(() => crosshair.Current == Crosshair.State.Hidden, 1f,
+                () => "With the cursor released, the crosshair reads " + crosshair.Current + ".");
+        }
+
         // -------------------------------------------------------------- scroll
 
         [UnityTest]
