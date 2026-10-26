@@ -147,7 +147,8 @@ namespace Pivot.PlayTests
             Assert.IsNotNull(interactor, "No MouseRayInteractor in the running scene.");
             Assert.IsTrue(interactor.isActiveAndEnabled, "The interactor is not enabled.");
 
-            NodeView[] nodes = Object.FindObjectsByType<NodeView>(FindObjectsInactive.Exclude);
+            NodeView[] nodes = Object.FindAnyObjectByType<TreeView>().NodeRoot
+                .GetComponentsInChildren<NodeView>(false);
             Assert.AreEqual(7, nodes.Length, "Expected the seven seed nodes.");
 
             for (int i = 0; i < nodes.Length; i++)
@@ -335,7 +336,8 @@ namespace Pivot.PlayTests
             Assert.IsNotNull(locomotion);
             Assert.IsNotNull(camera);
 
-            NodeView[] nodes = Object.FindObjectsByType<NodeView>(FindObjectsInactive.Exclude);
+            NodeView[] nodes = Object.FindAnyObjectByType<TreeView>().NodeRoot
+                .GetComponentsInChildren<NodeView>(false);
             Bounds bounds = new Bounds(nodes[0].transform.position, Vector3.zero);
             for (int i = 1; i < nodes.Length; i++) bounds.Encapsulate(nodes[i].transform.position);
 

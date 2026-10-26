@@ -64,6 +64,21 @@ namespace Pivot.Tests
             return found;
         }
 
+        /// <summary>
+        /// The nodes of the tree, as opposed to the values waiting in the bin. Both are
+        /// node bubbles, so counting every NodeView in the scene counts the bin too.
+        /// </summary>
+        List<NodeView> TreeNodes()
+        {
+            foreach (GameObject root in _scene.GetRootGameObjects())
+            {
+                if (root.name == "--- Tree ---") return new List<NodeView>(root.GetComponentsInChildren<NodeView>(true));
+            }
+
+            Assert.Fail("No '--- Tree ---' root in the scene.");
+            return null;
+        }
+
         [Test]
         public void TreeLabIsInBuildSettingsAndEnabled()
         {
@@ -90,7 +105,7 @@ namespace Pivot.Tests
         [Test]
         public void SeedTreeIsAuthoredAsRealGameObjects()
         {
-            List<NodeView> nodes = FindAll<NodeView>(_scene);
+            List<NodeView> nodes = TreeNodes();
 
             Assert.AreEqual(SeedValues.Length, nodes.Count,
                 "The seed tree must exist in the scene file before Play, not be spawned at boot.");
@@ -109,7 +124,7 @@ namespace Pivot.Tests
         [Test]
         public void SeedTreeHasOneEdgeFewerThanItsNodes()
         {
-            List<NodeView> nodes = FindAll<NodeView>(_scene);
+            List<NodeView> nodes = TreeNodes();
             List<EdgeView> edges = FindAll<EdgeView>(_scene);
 
             Assert.AreEqual(nodes.Count - 1, edges.Count,
@@ -224,7 +239,7 @@ namespace Pivot.Tests
         [Test]
         public void AuthoredViewsCarryTheirModelIds()
         {
-            List<NodeView> nodes = FindAll<NodeView>(_scene);
+            List<NodeView> nodes = TreeNodes();
             Assert.Greater(nodes.Count, 0);
 
             HashSet<int> seen = new HashSet<int>();
@@ -340,11 +355,48 @@ namespace Pivot.Tests
                 float distance = Vector3.Distance(
                     label.transform.position, nodes[i].transform.position);
 
-                Assert.Greater(distance, 0.1f,
+                // Measured against this bubble's own radius: the bin's orbs are smaller.
+                float radius = nodes[i].Body.lossyScale.x * 0.5f;
+                Assert.Greater(distance, radius,
                     "Label on '" + nodes[i].name + "' is buried inside the bubble.");
 
                 Assert.IsNotEmpty(label.text, "Label on '" + nodes[i].name + "' has no number.");
             }
+        }
+
+        /// <summary>
+        /// One grabbable orb per value the config offers, each showing its own number,
+        /// all of them known to the bin, and none of them already in the seed tree —
+        /// a value that is already in the tree has nowhere to go.
+        /// </summary>
+        [Test]
+        public void TheBinHoldsOneGrabbableOrbPerBinValue()
+        {
+            Pivot.Utils.StartupConfig config =
+                AssetDatabase.LoadAssetAtPath<Pivot.Utils.StartupConfig>("Assets/_Project/Settings/StartupConfig.asset");
+            List<BinOrb> orbs = FindAll<BinOrb>(_scene);
+            List<OrbBin> bins = FindAll<OrbBin>(_scene);
+
+            Assert.AreEqual(1, bins.Count, "Expected exactly one orb bin.");
+            Assert.AreEqual(config.BinValues.Length, orbs.Count, "One orb per bin value.");
+            Assert.AreEqual(orbs.Count, bins[0].Orbs.Count, "The bin does not know about every orb in it.");
+
+            List<int> seed = new List<int>(config.SeedValues);
+            for (int i = 0; i < config.BinValues.Length; i++)
+            {
+                int value = config.BinValues[i];
+                BinOrb orb = orbs.Find(o => o.Value == value);
+                Assert.IsNotNull(orb, "No orb carries " + value + ".");
+                Assert.IsFalse(seed.Contains(value), value + " is both in the bin and in the seed tree.");
+
+                Assert.AreEqual(value.ToString(), orb.GetComponentInChildren<TMPro.TextMeshPro>(true).text,
+                    "'" + orb.name + "' shows the wrong number.");
+                Assert.IsNotNull(orb.GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable>(),
+                    "'" + orb.name + "' cannot be picked up.");
+                Assert.IsTrue(new List<BinOrb>(bins[0].Orbs).Contains(orb), "The bin does not list '" + orb.name + "'.");
+            }
+
+            Assert.IsNotNull(bins[0].Slots, "The bin has no slot field to show while an orb is carried.");
         }
 
         [Test]

@@ -49,7 +49,7 @@ namespace Pivot.Utils
 
         [Tooltip("A value waiting in the bin. Neutral on purpose: its colour must not hint " +
                  "at the depth it will end up at.")]
-        public Color BinOrb = new Color(0.86f, 0.87f, 0.95f);
+        public Color BinOrb = new Color(0.58f, 0.6f, 0.7f);
 
         [Header("Edges")]
         public float EdgeRadius = 0.045f;

@@ -31,7 +31,7 @@ MonoBehaviour:
   ComparisonPath: {r: 1, g: 0.77, b: 0.24, a: 1}
   Reticle: {r: 1, g: 1, b: 1, a: 0.8}
   EmptySlot: {r: 0.52, g: 0.55, b: 0.78, a: 1}
-  BinOrb: {r: 0.86, g: 0.87, b: 0.95, a: 1}
+  BinOrb: {r: 0.58, g: 0.6, b: 0.7, a: 1}
   EdgeRadius: 0.045
   EdgeGradientBlend: 0.85
   SkyTop: {r: 0.012, g: 0.014, b: 0.045, a: 1}
