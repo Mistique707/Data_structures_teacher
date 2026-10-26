@@ -8,6 +8,7 @@ using Pivot.Utils;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
@@ -101,31 +102,63 @@ namespace Pivot.PlayTests
         /// has already passed and is dropped as outdated.
         ///
         /// That is the test runtime's clock, not a bug in the game: real events arrive
-        /// with real monotonic timestamps. But it made the crouch test a coin toss —
-        /// 12 of 50 runs failed with the release simply never arriving. So queue the
-        /// edge, wait for it, and queue it again if it never landed. If it still never
-        /// lands the binding really is wrong, and this says so.
+        /// with real monotonic timestamps. So two things are made true here rather than
+        /// hoped for:
+        ///
+        ///   - the edge is stamped no earlier than the last event the device accepted,
+        ///     so it cannot be discarded as outdated whatever the test clock did;
+        ///   - an attempt only ends once the player loop has pumped input at least
+        ///     <c>FramesPerAttempt</c> times since the edge was queued. Frames are the
+        ///     right unit for that and the wrong unit for time: every frame runs exactly
+        ///     one dynamic input update, but under load one long frame can swallow a
+        ///     whole slice of game time, and an attempt measured only in seconds could
+        ///     end before input had been processed even once.
+        ///
+        /// If the edge still never lands, the binding or the device really is wrong, and
+        /// the failure says which layer it stopped at.
         /// </summary>
         IEnumerator Edge(ButtonControl button, bool press, Func<bool> landed, string what)
         {
             const int Attempts = 8;
-            const float PerAttempt = 0.25f;
+            const int FramesPerAttempt = 3;
+            const float SecondsPerAttempt = 0.25f;
 
             for (int attempt = 0; attempt < Attempts; attempt++)
             {
-                if (press) Press(button); else Release(button);
+                double stamp = Math.Max(InputState.currentTime, button.device.lastUpdateTime);
+                if (press) Press(button, stamp); else Release(button, stamp);
 
-                float deadline = Time.time + PerAttempt;
-                while (Time.time < deadline)
+                int queuedOnFrame = Time.frameCount;
+                float deadline = Time.time + SecondsPerAttempt;
+
+                while (Time.time < deadline || Time.frameCount - queuedOnFrame < FramesPerAttempt)
                 {
                     if (landed()) yield break;
                     yield return null;
                 }
+
+                if (landed()) yield break;
             }
 
-            Assert.Fail(what + " never reached the input layer: " + Attempts +
-                        " attempts over " + (Attempts * PerAttempt).ToString("0.#") +
-                        " s of game time.");
+            Assert.Fail(what + " never reached the input layer: " + Attempts + " attempts, each " +
+                        "given at least " + FramesPerAttempt + " input updates and " +
+                        SecondsPerAttempt.ToString("0.##") + " s. " + DescribeInputState(button));
+        }
+
+        /// <summary>Where an edge that never landed stopped: device, action, or clock.</summary>
+        static string DescribeInputState(ButtonControl button)
+        {
+            InputAction elevate = PivotActions.Instance != null ? PivotActions.Instance.Elevate : null;
+            return "Device: pressed=" + button.isPressed +
+                   " enabled=" + button.device.enabled +
+                   " lastUpdate=" + button.device.lastUpdateTime.ToString("0.000") +
+                   ". Input clock " + InputState.currentTime.ToString("0.000") +
+                   ", " + InputSystem.metrics.totalEventCount + " events processed" +
+                   ", background " + InputSystem.settings.backgroundBehavior +
+                   ". Game time " + Time.time.ToString("0.000") + " on frame " + Time.frameCount +
+                   ". Elevate: enabled=" + (elevate != null && elevate.enabled) +
+                   " controls=" + (elevate != null ? elevate.controls.Count : -1) +
+                   " value=" + (elevate != null ? elevate.ReadValue<float>() : 0f) + ".";
         }
 
         /// <summary>Presses a button and waits until its action reports it held.</summary>
@@ -444,22 +477,25 @@ namespace Pivot.PlayTests
             HelpOverlay help = Object.FindAnyObjectByType<HelpOverlay>();
             string text = help.CurrentText;
 
-            // Everything it lists has to be real. Rotate held is bound but has no
-            // consumer yet, so listing it would be a lie; this pins that.
-            StringAssert.Contains("Move", text);
-            StringAssert.Contains("Grab", text);
-            StringAssert.Contains("Frame", text);
-            StringAssert.DoesNotContain("Rotate held", text,
-                "The overlay lists Rotate held while nothing consumes RotateHeld.");
+            // What it draws is exactly its declared rows, in order. Which of those rows
+            // are allowed to exist at all is HelpOverlayRowTests' job: it checks each
+            // one against the code that reads the action.
+            string[] lines = text.TrimEnd('\n').Split('\n');
+            Assert.AreEqual(HelpOverlay.Rows.Length, lines.Length,
+                "The overlay drew " + lines.Length + " rows but declares " + HelpOverlay.Rows.Length + ".");
 
-            // And no row may be blank: each is read from the asset, so a blank one
-            // means a binding went missing.
-            foreach (string line in text.Split('\n'))
+            for (int i = 0; i < lines.Length; i++)
             {
-                if (line.Trim().Length == 0) continue;
-                Assert.IsFalse(line.StartsWith("-"),
-                    "A help row has no binding: '" + line.Trim() + "'.");
+                StringAssert.EndsWith(HelpOverlay.Rows[i].Label, lines[i]);
+
+                // Each key is read from the asset, so a blank one means a binding went missing.
+                Assert.IsFalse(lines[i].StartsWith("-"), "A help row has no binding: '" + lines[i].Trim() + "'.");
             }
+
+            // The three that used to be listed while nothing read them.
+            StringAssert.DoesNotContain("Step", text, "Step is listed, and nothing reads it.");
+            StringAssert.DoesNotContain("Look (hold)", text, "HoldLook is listed, and nothing reads it.");
+            StringAssert.DoesNotContain("Look (toggle)", text, "ToggleLook is listed, and nothing reads it.");
         }
 
         // -------------------------------------------------------------- scroll

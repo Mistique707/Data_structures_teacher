@@ -1,7 +1,6 @@
 using System.Text;
 using Pivot.Interaction;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace Pivot.UI
 {
@@ -15,6 +14,38 @@ namespace Pivot.UI
     /// </summary>
     public sealed class HelpOverlay : MonoBehaviour
     {
+        /// <summary>One line of the list: what it does, and the action whose binding it shows.</summary>
+        public readonly struct Row
+        {
+            public readonly string Label;
+            public readonly string Action;
+
+            public Row(string label, string action)
+            {
+                Label = label;
+                Action = action;
+            }
+        }
+
+        /// <summary>
+        /// Every row the overlay shows. An action is only listed once something in the
+        /// game reads it: a help screen that names a key that does nothing is worse than
+        /// a gap. Step, HoldLook and ToggleLook are bound in the asset and are not here
+        /// for exactly that reason. HelpOverlayRowTests checks every row against the
+        /// runtime code, so a row cannot be added ahead of the feature it describes.
+        /// </summary>
+        public static readonly Row[] Rows =
+        {
+            new Row("Move", "Move"),
+            new Row("Up / down", "Elevate"),
+            new Row("Run", "Sprint"),
+            new Row("Grab / release", "Grab"),
+            new Row("Push / pull held", "Push"),
+            new Row("Frame the tree", "FrameTree"),
+            new Row("Release cursor", "Menu"),
+            new Row("This list", "Help")
+        };
+
         [SerializeField] bool _visibleAtStart;
 
         readonly StringBuilder _text = new StringBuilder(640);
@@ -57,29 +88,15 @@ namespace Pivot.UI
             }
         }
 
-        void Row(string label, InputAction action)
-        {
-            _text.Append(PivotActions.Describe(action).PadRight(22)).Append(label).Append('\n');
-        }
-
         void Rebuild(PivotActions actions)
         {
             _text.Length = 0;
 
-            Row("Move", actions.Move);
-            Row("Up / down", actions.Elevate);
-            Row("Run", actions.Sprint);
-            Row("Look (hold)", actions.HoldLook);
-            Row("Look (toggle)", actions.ToggleLook);
-            Row("Grab / release", actions.Grab);
-            Row("Push / pull held", actions.Push);
-            // RotateHeld (Q/E) is bound and reserved for the BST rotation, which is not
-            // built yet. It is deliberately not listed until something consumes it: a
-            // help screen that names a key that does nothing is worse than a gap.
-            Row("Frame the tree", actions.FrameTree);
-            Row("Step animation", actions.Step);
-            Row("Release cursor", actions.Menu);
-            Row("This list", actions.Help);
+            for (int i = 0; i < Rows.Length; i++)
+            {
+                _text.Append(PivotActions.Describe(actions.ByName(Rows[i].Action)).PadRight(22))
+                     .Append(Rows[i].Label).Append('\n');
+            }
 
             _dirty = false;
         }
@@ -99,7 +116,7 @@ namespace Pivot.UI
             EnsureStyles();
 
             const float width = 340f;
-            const float height = 250f;
+            float height = 50f + Rows.Length * 18f;
             Rect box = new Rect(Screen.width - width - 14f, 14f, width, height);
 
             Color previous = GUI.color;
