@@ -4,6 +4,7 @@ using Pivot.Interaction;
 using Pivot.Structures;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace Pivot.UI
 {
@@ -41,6 +42,7 @@ namespace Pivot.UI
 
         float _holdLeft;
         bool _narrating;
+        int _heldNode;
 
         public string Headline
         {
@@ -124,12 +126,74 @@ namespace Pivot.UI
 
         void Update()
         {
+            WatchHeldNode();
+
             if (_holdLeft <= 0f) return;
 
             _holdLeft -= Time.deltaTime;
             if (_holdLeft > 0f) return;
 
             if (_bin == null || _bin.Carried == null) ShowObjective();
+        }
+
+        // ------------------------------------------------------------ held node
+
+        /// <summary>
+        /// A node of the tree in the hand is the pivot of a rotation, so the console says
+        /// what each twist would do to this particular node before it is tried.
+        /// </summary>
+        void WatchHeldNode()
+        {
+            if (_lab == null || _lab.View == null) return;
+
+            int held = _lab.View.HeldNodeId();
+            if (held == _heldNode) return;
+            _heldNode = held;
+
+            if (held != 0)
+            {
+                ShowHolding(_lab.Tree.GetById(held));
+                return;
+            }
+
+            // Let go: back to the objective, unless what just happened is still being shown.
+            if (!_narrating && _holdLeft <= 0f && (_bin == null || _bin.Carried == null)) ShowObjective();
+        }
+
+        void ShowHolding(BstNode node)
+        {
+            if (node == null) return;
+
+            _holdLeft = 0f;
+            _narrating = false;
+
+            string right = node.Left != null
+                ? node.Left.Value + " rises into its place."
+                : "no left child, so it cannot.";
+            string left = node.Right != null
+                ? node.Right.Value + " rises into its place."
+                : "no right child, so it cannot.";
+
+            Set("Holding " + node.Value,
+                RotateKey("positive") + " rotates right: " + right + "\n" +
+                RotateKey("negative") + " rotates left: " + left + "\n" +
+                "A rotation reshapes the tree and keeps every value in order.");
+        }
+
+        /// <summary>The key on one side of the Rotate Held axis, read from the bindings.</summary>
+        static string RotateKey(string part)
+        {
+            PivotActions actions = PivotActions.Instance;
+            InputAction rotate = actions != null ? actions.RotateHeld : null;
+            if (rotate == null) return part;
+
+            for (int i = 0; i < rotate.bindings.Count; i++)
+            {
+                if (rotate.bindings[i].isPartOfComposite && rotate.bindings[i].name == part)
+                    return rotate.GetBindingDisplayString(i);
+            }
+
+            return part;
         }
 
         // ------------------------------------------------------------- objective
@@ -220,6 +284,10 @@ namespace Pivot.UI
                 _narrating = true;
                 _holdLeft = 0f;
                 _text.Length = 0;
+
+                // An insert names itself when the bin reports the drop; these do not.
+                if (step.Kind == StepKind.Rotate) Write(_headlines, "Rotated");
+                else if (step.Kind == StepKind.Reject) Write(_headlines, "Not possible");
             }
 
             string line = step.Caption;

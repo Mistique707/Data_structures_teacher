@@ -258,7 +258,12 @@ namespace Pivot.Structures
         bool Run(ICommand command)
         {
             _steps.Clear();
-            if (!_history.Run(command, _steps)) return false;
+            if (!_history.Run(command, _steps))
+            {
+                // Nothing changed, but the model said why; play the refusal so it is seen.
+                _view.PlaySteps(_steps);
+                return false;
+            }
 
             Reflow();
             _view.PlaySteps(_steps);

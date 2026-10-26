@@ -164,6 +164,31 @@ namespace Pivot.Structures
             return _nodesById.TryGetValue(nodeId, out view);
         }
 
+        /// <summary>The id of a tree node something is carrying, or 0 when none is.</summary>
+        public int HeldNodeId()
+        {
+            foreach (KeyValuePair<int, NodeView> pair in _nodesById)
+            {
+                if (pair.Value != null && pair.Value.Held) return pair.Key;
+            }
+
+            return 0;
+        }
+
+        /// <summary>
+        /// An overshoot on the node's body that is actually seen. Idle breathing rewrites the
+        /// body's scale every frame, so a punch on a resting node used to be overwritten
+        /// before it was drawn; idle stands aside until the punch has finished.
+        /// </summary>
+        void Pop(NodeView view, float amount)
+        {
+            if (_theme == null || amount <= 0f) return;
+
+            view.IdleSuspended = true;
+            TweenRunner.Instance.Punch(view.Body, view.RestScale, amount, _theme.PopDuration, _theme.Pop,
+                () => { if (!view.Held) view.IdleSuspended = false; });
+        }
+
         /// <summary>
         /// Starts a node that was just reconciled into existence from a world point rather
         /// than from its parent, so a value let go beside its slot is seen to travel the
@@ -230,7 +255,7 @@ namespace Pivot.Structures
                     view.SetColour(colour);
                     view.SetBasePosition(target);
 
-                    if ((view.transform.localPosition - target).sqrMagnitude > 1e-6f)
+                    if (!view.Held && (view.transform.localPosition - target).sqrMagnitude > 1e-6f)
                     {
                         TweenRunner.Instance.Move(view.transform, target, duration, curve, null, true);
                     }
@@ -257,12 +282,7 @@ namespace Pivot.Structures
                 _nodesById[id] = view;
 
                 TweenRunner.Instance.Move(view.transform, target, duration, curve, null, true);
-
-                if (_theme != null)
-                {
-                    TweenRunner.Instance.Punch(view.Body, view.RestScale, _theme.SpawnPunch,
-                        _theme.PopDuration, _theme.Pop);
-                }
+                Pop(view, _theme != null ? _theme.SpawnPunch : 0f);
             }
 
             // Anything still on screen that the model no longer has.
@@ -459,16 +479,20 @@ namespace Pivot.Structures
             Color tint = Color.white;
             if (_theme != null)
             {
-                tint = step.Kind == StepKind.Attach ? _theme.ValidDrop
+                tint = step.Kind == StepKind.Attach || step.Kind == StepKind.Rotate ? _theme.ValidDrop
                      : step.Kind == StepKind.Reject ? _theme.InvalidDrop
                      : _theme.ComparisonPath;
             }
 
+            // A rotation is about the node that rises, so that is the one lit and popped.
+            int lit = step.Kind == StepKind.Rotate ? step.OtherId : step.NodeId;
+
             NodeView node;
-            if (_nodesById.TryGetValue(step.NodeId, out node))
+            if (_nodesById.TryGetValue(lit, out node))
             {
                 node.SetHighlight(tint, 0.7f);
-                _litNode = step.NodeId;
+                _litNode = lit;
+                if (step.Kind == StepKind.Rotate || step.Kind == StepKind.Attach) Pop(node, _theme != null ? _theme.SpawnPunch : 0f);
             }
 
             if (step.Kind == StepKind.Descend &&

@@ -102,6 +102,7 @@ namespace Pivot.Interaction
 
             if (_view != null)
             {
+                _view.Held = true;
                 _view.IdleSuspended = true;
                 if (_theme != null) _view.SetHighlight(_theme.Held, _heldTint);
             }
@@ -124,6 +125,8 @@ namespace Pivot.Interaction
             // does not sit crooked.
             runner.RotateTo(transform, Quaternion.identity, _uprightDuration,
                 _theme != null ? _theme.Reflow : null);
+
+            if (_view != null) _view.Held = false;
 
             if (_view != null && _view.NodeId != 0)
             {

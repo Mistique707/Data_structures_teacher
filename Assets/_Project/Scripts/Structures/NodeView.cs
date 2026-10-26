@@ -66,6 +66,13 @@ namespace Pivot.Structures
         /// </summary>
         public bool IdleSuspended { get; set; }
 
+        /// <summary>
+        /// True while something is carrying this node. A reflow then only records where the
+        /// node belongs and leaves moving it to whoever lets go of it: a held node is
+        /// unparented by the grab, so a layout tween would fight the hand in the wrong space.
+        /// </summary>
+        public bool Held { get; set; }
+
         public Transform Body
         {
             get { return _body != null ? _body : _transform; }
