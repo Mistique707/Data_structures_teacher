@@ -27,13 +27,15 @@ Material:
     m_Floats:
     - _AmbientLift: 1
     - _EdgeDarken: 0.45
-    - _FadeEnd: 14
-    - _FadeStart: 3
+    - _EdgeFade: 1
+    - _FadeEnd: 19
+    - _FadeStart: 12
     - _GridSpacing: 0.5
     - _GridThickness: 0.012
     - _ShadowStrength: 0.6
     m_Colors:
-    - _BaseColour: {r: 0.12899995, g: 0.14099997, b: 0.30999997, a: 1}
-    - _GridColour: {r: 0.34999996, g: 0.32999998, b: 0.62, a: 0.35}
+    - _BaseColour: {r: 0.8, g: 0.78, b: 0.74, a: 1}
+    - _FadeColour: {r: 0.8, g: 0.88, b: 0.96, a: 1}
+    - _GridColour: {r: 0.58, g: 0.56, b: 0.52, a: 0.45}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

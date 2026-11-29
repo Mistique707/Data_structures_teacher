@@ -124,14 +124,14 @@ Before any mixed-reality release it has to go in, along with:
 ## 9. The look has not had a device pass — two of them are outstanding
 
 **This is a correctness item, not a polish one.** Every value in `Bubble.shader`,
-`SkyboxDusk.shader` and `ThemeSO` was tuned against sRGB screenshots on a desktop
+`SkyboxDay.shader` and `ThemeSO` was tuned against sRGB screenshots on a desktop
 monitor. A Quest panel is dimmer and lower in contrast than a monitor, so a rim, a
 glint and a guard that read correctly in a PNG will not necessarily read correctly
 through the lenses. **Treat the committed values as a starting point.**
 
 Two separate passes are needed, and the second is not a touch-up of the first:
 
-- [ ] **Skybox pass.** Bubbles over the authored dusk gradient. This is closest to what
+- [ ] **Skybox pass.** Bubbles over the authored daytime sky. This is closest to what
       was tuned, but on panel rather than monitor.
 - [ ] **Passthrough pass.** Bubbles over a *lit room*, which is a completely different
       and uncontrolled background: brighter, warmer, and varying with the user's

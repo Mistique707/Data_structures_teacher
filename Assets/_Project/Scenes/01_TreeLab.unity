@@ -20,13 +20,13 @@ RenderSettings:
   m_FogDensity: 0.01
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
-  m_AmbientSkyColor: {r: 0.012, g: 0.014, b: 0.045, a: 1}
-  m_AmbientEquatorColor: {r: 0.045, g: 0.03, b: 0.088, a: 1}
-  m_AmbientGroundColor: {r: 0.008, g: 0.009, b: 0.024, a: 1}
+  m_AmbientSkyColor: {r: 0.5, g: 0.65, b: 0.9, a: 1}
+  m_AmbientEquatorColor: {r: 0.8, g: 0.86, b: 0.92, a: 1}
+  m_AmbientGroundColor: {r: 0.46, g: 0.43, b: 0.4, a: 1}
   m_AmbientIntensity: 1
   m_AmbientMode: 1
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
-  m_SkyboxMaterial: {fileID: 2100000, guid: c27996399b27152499e237cddbddffaa, type: 2}
+  m_SkyboxMaterial: {fileID: 2100000, guid: df2983254e2150b4d9b2bd4fbef7ba8b, type: 2}
   m_HaloStrength: 0.5
   m_FlareStrength: 1
   m_FlareFadeSpeed: 3
@@ -1446,7 +1446,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 178989056}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.38355228, y: 0.17564061, z: -0.07455502, w: 0.9035926}
+  m_LocalRotation: {x: 0.39709535, y: 0.19772744, z: -0.08803392, w: 0.8918908}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -1463,8 +1463,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 1
-  m_Color: {r: 1, g: 0.94, b: 0.86, a: 1}
-  m_Intensity: 1.15
+  m_Color: {r: 1, g: 0.95, b: 0.88, a: 1}
+  m_Intensity: 1.2
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -1473,7 +1473,7 @@ Light:
     m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
-    m_Strength: 0.55
+    m_Strength: 0.6
     m_Bias: 0.05
     m_NormalBias: 0.4
     m_NearPlane: 0.1
@@ -1730,7 +1730,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.04, g: 0.04, b: 0.12, a: 0.62}
+  m_Color: {r: 0.04, g: 0.05, b: 0.1, a: 0.78}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -2039,7 +2039,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 461014956}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.023253776, y: -0.97431034, z: 0.11963026, w: 0.1893868}
+  m_LocalRotation: {x: 0.03758435, y: -0.96146387, z: 0.16953203, w: 0.21315144}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -2056,8 +2056,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 1
-  m_Color: {r: 0.41875002, g: 0.4655, b: 0.6808, a: 1}
-  m_Intensity: 0.5
+  m_Color: {r: 0.735, g: 0.82100004, b: 0.972, a: 1}
+  m_Intensity: 0.35
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -7869,7 +7869,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Pivot.Runtime::Pivot.VFX.EnvironmentController
   _theme: {fileID: 11400000, guid: 728dd1c90e175bd4bbb8df32adf3492b, type: 2}
-  _skyboxMaterial: {fileID: 2100000, guid: c27996399b27152499e237cddbddffaa, type: 2}
+  _skyboxMaterial: {fileID: 2100000, guid: df2983254e2150b4d9b2bd4fbef7ba8b, type: 2}
   _skyboxOnly:
   - {fileID: 2043886894}
   _postVolume: {fileID: 0}
@@ -8576,13 +8576,13 @@ MonoBehaviour:
   _theme: {fileID: 11400000, guid: 728dd1c90e175bd4bbb8df32adf3492b, type: 2}
   _key: {fileID: 178989058}
   _fill: {fileID: 461014958}
-  _keyAngles: {x: 46, y: 22, z: 0}
-  _keyIntensity: 1.15
-  _keyColour: {r: 1, g: 0.94, b: 0.86, a: 1}
-  _keyShadowStrength: 0.55
-  _fillAngles: {x: 14, y: -158, z: 0}
-  _fillIntensity: 0.5
-  _fillColour: {r: 0.62, g: 0.7, b: 1, a: 1}
+  _keyAngles: {x: 48, y: 25, z: 0}
+  _keyIntensity: 1.2
+  _keyColour: {r: 1, g: 0.95, b: 0.88, a: 1}
+  _keyShadowStrength: 0.6
+  _fillAngles: {x: 20, y: -155, z: 0}
+  _fillIntensity: 0.35
+  _fillColour: {r: 0.7, g: 0.8, b: 1, a: 1}
 --- !u!1 &1700339943
 GameObject:
   m_ObjectHideFlags: 0
@@ -14525,7 +14525,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 3, y: 3, z: 3}
+  m_LocalScale: {x: 4, y: 4, z: 4}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 728034843}

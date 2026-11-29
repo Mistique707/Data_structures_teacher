@@ -6,7 +6,7 @@ using UnityEngine.Rendering.Universal;
 namespace Pivot.VFX
 {
     /// <summary>
-    /// Owns everything that changes between the authored dusk environment and
+    /// Owns everything that changes between the authored daytime environment and
     /// passthrough, and switches cleanly between them at runtime.
     ///
     /// Passthrough is not just "hide the sky". The compositor blends on the camera's

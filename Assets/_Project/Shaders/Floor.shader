@@ -2,8 +2,9 @@ Shader "Pivot/Floor"
 {
     Properties
     {
-        _BaseColour ("Base",      Color) = (0.129, 0.141, 0.310, 1)
-        _GridColour ("Grid Line", Color) = (0.35, 0.33, 0.62, 0.35)
+        _BaseColour ("Base",      Color) = (0.80, 0.78, 0.74, 1)
+        _GridColour ("Grid Line", Color) = (0.58, 0.56, 0.52, 0.45)
+        _FadeColour ("Fade To",   Color) = (0.80, 0.88, 0.96, 1)
 
         _GridSpacing  ("Grid Spacing (m)", Range(0.05, 4.0)) = 0.5
         _GridThickness("Grid Thickness",   Range(0.002, 0.08)) = 0.012
@@ -13,7 +14,7 @@ Shader "Pivot/Floor"
 
         _AmbientLift    ("Ambient Lift",    Range(0.0, 2.0)) = 1.0
         _ShadowStrength ("Shadow Strength", Range(0.0, 1.0)) = 0.6
-        _EdgeDarken     ("Edge Darken",     Range(0.0, 1.0)) = 0.45
+        _EdgeFade       ("Edge Fade",       Range(0.0, 1.0)) = 1.0
     }
 
     SubShader
@@ -33,13 +34,14 @@ Shader "Pivot/Floor"
         CBUFFER_START(UnityPerMaterial)
             half4 _BaseColour;
             half4 _GridColour;
+            half4 _FadeColour;
             half  _GridSpacing;
             half  _GridThickness;
             half  _FadeStart;
             half  _FadeEnd;
             half  _AmbientLift;
             half  _ShadowStrength;
-            half  _EdgeDarken;
+            half  _EdgeFade;
         CBUFFER_END
         ENDHLSL
 
@@ -111,9 +113,9 @@ Shader "Pivot/Floor"
 
                 float3 positionWS = input.positionWS;
 
-                // Radial fade so the floor dissolves into the dusk rather than ending
-                // on a hard rim. Measured from the lab origin, not the camera, so it
-                // does not swim when the user walks around.
+                // Radial fade so the floor dissolves into the sky's horizon rather than
+                // ending on a hard rim. Measured from the lab origin, not the camera, so
+                // it does not swim when the user walks around.
                 float radial = length(positionWS.xz);
                 half fade = 1.0 - saturate((radial - _FadeStart) / max(_FadeEnd - _FadeStart, 0.001));
 
@@ -130,7 +132,7 @@ Shader "Pivot/Floor"
                 half3 ambient = SampleSH(normalWS) * _AmbientLift;
                 half3 lit = albedo * (ambient + mainLight.color * lambert * shadow);
 
-                lit *= lerp(1.0 - _EdgeDarken, 1.0, fade);
+                lit = lerp(_FadeColour.rgb, lit, lerp(1.0, fade, _EdgeFade));
 
                 return half4(lit, 1.0);
             }

@@ -25,8 +25,8 @@ namespace Pivot.VFX
         [SerializeField] Light _key;
         [SerializeField] Light _fill;
 
-        // Key from over the user's front-left shoulder, fill as a cool rim from behind
-        // so silhouettes separate from the dusk without washing out the front faces.
+        // Key from over the user's shoulder, where the sun stands in the sky, so the tree
+        // is front-lit and readable; fill as a cool sky bounce from the opposite side.
         [Header("Key")]
         [SerializeField] Vector3 _keyAngles = new Vector3(46f, 22f, 0f);
         [SerializeField, Range(0f, 3f)] float _keyIntensity = 1.15f;

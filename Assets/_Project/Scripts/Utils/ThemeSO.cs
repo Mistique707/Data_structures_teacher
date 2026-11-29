@@ -56,11 +56,11 @@ namespace Pivot.Utils
         [Range(0f, 1f)] public float EdgeGradientBlend = 0.85f;
 
         [Header("Environment")]
-        public Color SkyTop = new Color(0.012f, 0.014f, 0.045f);
-        public Color SkyHorizon = new Color(0.045f, 0.030f, 0.088f);
-        public Color SkyGround = new Color(0.008f, 0.009f, 0.024f);
-        public Color FloorTint = new Color(0.129f, 0.141f, 0.310f);
-        public Color GridLine = new Color(0.35f, 0.33f, 0.62f, 0.35f);
+        public Color SkyTop = new Color(0.50f, 0.65f, 0.90f);
+        public Color SkyHorizon = new Color(0.80f, 0.86f, 0.92f);
+        public Color SkyGround = new Color(0.46f, 0.43f, 0.40f);
+        public Color FloorTint = new Color(0.80f, 0.78f, 0.74f);
+        public Color GridLine = new Color(0.58f, 0.56f, 0.52f, 0.45f);
 
         [Header("Text")]
         public Color Label = Color.white;

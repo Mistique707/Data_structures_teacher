@@ -11,7 +11,7 @@ namespace Pivot.VFX
     ///
     /// Every value in Bubble.shader and ThemeSO was chosen against sRGB screenshots on
     /// a desktop monitor. A Quest panel is dimmer and lower contrast, and in passthrough
-    /// the bubbles sit over a lit room rather than over the dusk sky, which changes what
+    /// the bubbles sit over a lit room rather than over the daytime sky, which changes what
     /// the rim, the glint and the guard need to be doing. The committed values are a
     /// starting point, not an answer, and this exists so the real answer can be found in
     /// one headset session instead of one rebuild per tweak.
