@@ -375,6 +375,125 @@ namespace Pivot.PlayTests
         }
 
         [UnityTest]
+        public IEnumerator TheTitleTakesYouToTheGraphAndTheSorts()
+        {
+            yield return Open();
+            TitleScreen title = Object.FindAnyObjectByType<TitleScreen>();
+
+            yield return Click(FindButton(title, "Graph"));
+            yield return Seconds(0.1f);
+            Assert.Less(FloorDistance(Viewer(), Stand("Graph Station").position), 0.6f,
+                "Clicking Graph on the title did not take the viewer to the graph.");
+
+            _guide.Place(_guide.Count - 1);
+            yield return Seconds(0.1f);
+            yield return Click(FindButton(title, "Sorting and searching"));
+            yield return Seconds(0.1f);
+            Assert.Less(FloorDistance(Viewer(), Stand("Sorting Station").position), 0.6f,
+                "Clicking Sorting and searching on the title did not take the viewer to the sorts.");
+        }
+
+        /// <summary>
+        /// Quick sort from the board leaves the model sorted and every item standing over
+        /// its own slot; binary search then leaves mid under the slot holding 31.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator QuickSortThenBinarySearchFromTheBoard()
+        {
+            yield return Open();
+            SortingStation sorting = Object.FindAnyObjectByType<SortingStation>();
+            Assert.IsFalse(sorting.Model.IsSorted(), "The array should start unsorted.");
+
+            yield return Click(FindButton(sorting, "binary search 31"));
+            yield return Settled(sorting, 10f);
+            StringAssert.Contains("sorted array", sorting.Board.Headline, "Binary search on an unsorted array should refuse.");
+
+            yield return Click(FindButton(sorting, "quick sort"));
+            yield return Settled(sorting, 40f);
+            Assert.IsTrue(sorting.Model.IsSorted(), "quick sort did not sort the array.");
+            AssertStandsOverSlots(sorting);
+
+            yield return Click(FindButton(sorting, "binary search 31"));
+            yield return Settled(sorting, 15f);
+            yield return Seconds(0.3f);
+
+            int slot = -1;
+            for (int i = 0; i < sorting.Model.Count; i++)
+            {
+                if (sorting.Model.ValueAt(i) == 31) slot = i;
+            }
+
+            Assert.IsTrue(sorting.Mid.gameObject.activeSelf, "mid is not shown after the search.");
+            Assert.AreEqual(sorting.Cell(slot).transform.localPosition.x, sorting.Mid.transform.localPosition.x, 1e-3f,
+                "mid does not point at the slot holding 31.");
+        }
+
+        [UnityTest]
+        public IEnumerator MergeSortGoesThroughTheTemporaryArrayAndBack()
+        {
+            yield return Open();
+            SortingStation sorting = Object.FindAnyObjectByType<SortingStation>();
+            GameObject temp = sorting.transform.Find("Stage/Temp 0").gameObject;
+            Assert.IsFalse(temp.activeSelf, "The temporary array should be hidden until merge sort runs.");
+
+            yield return Click(FindButton(sorting, "merge sort"));
+            yield return Until(() => temp.activeSelf, 5f, () => "Merge sort did not bring out the temporary array.");
+            yield return Settled(sorting, 60f);
+
+            Assert.IsTrue(sorting.Model.IsSorted(), "merge sort did not sort the array.");
+            Assert.IsFalse(temp.activeSelf, "The temporary array stayed out after the sort.");
+            AssertStandsOverSlots(sorting);
+        }
+
+        static void AssertStandsOverSlots(SortingStation sorting)
+        {
+            for (int slot = 0; slot < sorting.Model.Count; slot++)
+            {
+                NodeView item = sorting.ElementOf(sorting.Model.IdAt(slot));
+                Assert.IsNotNull(item, "Slot " + slot + "'s item is not drawn.");
+                Assert.Less(Vector3.Distance(sorting.Over(slot, sorting.Model.ValueAt(slot)), item.BasePosition), 1e-3f,
+                    "Slot " + slot + "'s item does not stand over slot " + slot + ".");
+            }
+        }
+
+        /// <summary>
+        /// BFS leaves an arrow into every node but the start, Dijkstra paints the cheapest
+        /// path to F and writes its cost, and taking out C–G changes the answer.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheGraphSearchesFromTheBoard()
+        {
+            yield return Open();
+            GraphStation graph = Object.FindAnyObjectByType<GraphStation>();
+
+            yield return Click(FindButton(graph, "BFS from A"));
+            yield return Settled(graph, 40f);
+            Assert.AreEqual(7, graph.Model.Order.Count, "BFS did not visit every node.");
+            Assert.IsNull(graph.ArrowInto(1), "Nothing should lead into the start.");
+            for (int node = 2; node <= 7; node++)
+            {
+                Assert.IsNotNull(graph.ArrowInto(node), "BFS left no arrow into " + GraphModel.Name(node) + ".");
+            }
+
+            Assert.AreEqual(string.Empty, graph.Waiting(0).Value, "The queue should be empty at the end.");
+
+            yield return Click(FindButton(graph, "shortest path A to F"));
+            yield return Settled(graph, 40f);
+            Assert.AreEqual("7", graph.CostOf(6), "F's cost should be 7, through C, G and E.");
+            Assert.AreEqual("Node E", graph.ArrowInto(6).From.name, "The cheapest way into F is from E.");
+            Assert.AreEqual(graph.PathColour, graph.ColourOf(6), "F is not painted as on the path.");
+
+            int cg = graph.Model.EdgeBetween(3, 7);
+            yield return Click(FindButton(graph, "edge C–G"));
+            yield return Settled(graph, 10f);
+            Assert.IsFalse(graph.LineShown(cg), "Taking out C–G did not hide its line.");
+
+            yield return Click(FindButton(graph, "shortest path A to F"));
+            yield return Settled(graph, 40f);
+            Assert.AreEqual("10", graph.CostOf(6), "Without C–G the cheapest way to F costs 10.");
+        }
+
+        [UnityTest]
         public IEnumerator TheTreeMenuInsertsAValue()
         {
             yield return Open();

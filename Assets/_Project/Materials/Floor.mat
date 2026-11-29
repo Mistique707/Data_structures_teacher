@@ -28,8 +28,8 @@ Material:
     - _AmbientLift: 1
     - _EdgeDarken: 0.45
     - _EdgeFade: 1
-    - _FadeEnd: 34
-    - _FadeStart: 22
+    - _FadeEnd: 46
+    - _FadeStart: 30
     - _GridSpacing: 0.5
     - _GridThickness: 0.012
     - _ShadowStrength: 0.6
