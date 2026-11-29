@@ -36,12 +36,18 @@ namespace Pivot.Stations
 
         public void Go(int index)
         {
+            if (Place(index)) AudioService.Fire(Sfx.Whoosh);
+        }
+
+        /// <summary>Puts the viewer at a stop without a sound, as at the start of a session.</summary>
+        public bool Place(int index)
+        {
             RigManager rig = RigManager.Instance;
-            if (rig == null || index < 0 || index >= _stands.Length || _stands[index] == null) return;
+            if (rig == null || index < 0 || index >= _stands.Length || _stands[index] == null) return false;
 
             Transform focus = index < _focus.Length && _focus[index] != null ? _focus[index] : _stands[index];
             rig.Travel(_stands[index].position, focus.position);
-            AudioService.Fire(Sfx.Whoosh);
+            return true;
         }
 
         /// <summary>The station whose stand is closest to the viewer, across the floor.</summary>
