@@ -43,7 +43,7 @@ namespace Pivot.UI
                 text.Append(row.Label).Append("<pos=58%>").Append(key).Append('\n');
             }
 
-            text.Append("\n<b>Headset</b>\nPoint a controller at a button and pull the trigger. Grip grabs a node.");
+            text.Append("\n<b>Headset</b>\nPoint a controller at a button and squeeze the grip; the same grip grabs a node. Left stick moves; right stick turns, or push it forward to teleport.");
             return text.ToString();
         }
 
