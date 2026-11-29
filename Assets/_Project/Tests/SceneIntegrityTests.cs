@@ -409,8 +409,9 @@ namespace Pivot.Tests
             Assert.Contains("--- Tree ---", roots);
             Assert.Contains("--- Systems ---", roots);
             Assert.Contains("--- Rig ---", roots);
+            Assert.Contains("--- Stations ---", roots);
 
-            Assert.AreEqual(4, roots.Count,
+            Assert.AreEqual(5, roots.Count,
                 "Only the named group parents belong at the root of the scene.");
         }
     }
