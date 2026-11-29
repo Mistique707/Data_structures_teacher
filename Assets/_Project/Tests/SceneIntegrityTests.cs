@@ -270,11 +270,15 @@ namespace Pivot.Tests
         [Test]
         public void TheRigDoesNotDiscardSmallMoves()
         {
+            // One on each rig: the desktop walker, and the headset's locomotion.
             List<CharacterController> controllers = FindAll<CharacterController>(_scene);
-            Assert.AreEqual(1, controllers.Count, "Expected one CharacterController on the rig.");
+            Assert.AreEqual(2, controllers.Count, "Expected a CharacterController on each rig.");
 
-            Assert.AreEqual(0f, controllers[0].minMoveDistance, 0.0001f,
-                "minMoveDistance must be 0, or fast frames move the rig nowhere.");
+            for (int i = 0; i < controllers.Count; i++)
+            {
+                Assert.AreEqual(0f, controllers[i].minMoveDistance, 0.0001f,
+                    "minMoveDistance on " + controllers[i].name + " must be 0, or fast frames move the rig nowhere.");
+            }
         }
 
         [Test]
