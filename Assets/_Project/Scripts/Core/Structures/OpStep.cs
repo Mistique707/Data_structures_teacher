@@ -11,11 +11,15 @@ namespace Pivot.Core
         Bucket,
         Top,
         Front,
-        Rear
+        Rear,
+        Low,
+        Mid,
+        High,
+        Path
     }
 
     /// <summary>
-    /// One beat of an operation on a stack, queue, linked list or hash map. The models emit
+    /// One beat of an operation on one of the lab's structures. The models emit
     /// these as they work, describing what actually changes — which slot an item lands in,
     /// which reference is re-pointed and to what — so the view can show how the operation
     /// works rather than only the state it leaves behind.
@@ -50,7 +54,7 @@ namespace Pivot.Core
         /// </summary>
         Link,
 
-        /// <summary>The Top, Front or Rear index now marks slot B; -1 marks none.</summary>
+        /// <summary>The Top, Front, Rear, Low, Mid or High index now marks slot B; -1 marks none.</summary>
         Marker,
 
         /// <summary>Element A now sits in slot or bucket B.</summary>
@@ -61,6 +65,15 @@ namespace Pivot.Core
 
         /// <summary>Elements A and B trade slots.</summary>
         Swap,
+
+        /// <summary>Elements A and B are compared. Nothing moves.</summary>
+        Compare,
+
+        /// <summary>
+        /// What waits to be visited (a queue, a stack or a priority queue) now holds Key: its
+        /// items, front first, separated by spaces. Empty when nothing waits.
+        /// </summary>
+        Frontier,
 
         /// <summary>The operation is over; the view settles onto the model's final state.</summary>
         Settle
@@ -140,6 +153,16 @@ namespace Pivot.Core
         public static OpStep Swap(int a, int b, string caption)
         {
             return new OpStep(OpKind.Swap, a, b, Pointer.None, 0, null, caption);
+        }
+
+        public static OpStep Compare(int a, int b, string caption)
+        {
+            return new OpStep(OpKind.Compare, a, b, Pointer.None, 0, null, caption);
+        }
+
+        public static OpStep Frontier(string items, string caption)
+        {
+            return new OpStep(OpKind.Frontier, 0, 0, Pointer.None, 0, items, caption);
         }
 
         public static OpStep Resize(int count, string caption)

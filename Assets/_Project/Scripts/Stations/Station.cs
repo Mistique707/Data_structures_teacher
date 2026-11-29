@@ -57,6 +57,7 @@ namespace Pivot.Stations
         bool _stepping;
         bool _stepRequested;
         int _lit;
+        int _litToo;
         float _idle;
 
         const string StepHint = "Stepping: press Enter, or the step button, for the next step.";
@@ -260,9 +261,17 @@ namespace Pivot.Stations
             {
                 case OpKind.Visit:
                     Light(step.A, _theme != null ? _theme.ComparisonPath : Color.yellow);
+                    Highlighted(step);
+                    break;
+                case OpKind.Compare:
+                    Light(step.A, _theme != null ? _theme.ComparisonPath : Color.yellow);
+                    _litToo = _lit;
+                    Light(step.B, _theme != null ? _theme.ComparisonPath : Color.yellow);
+                    Highlighted(step);
                     break;
                 case OpKind.Found:
                     Light(step.A, _theme != null ? _theme.ValidDrop : Color.green);
+                    Highlighted(step);
                     break;
                 case OpKind.Fail:
                     if (_board != null) _board.SetHeadline(step.Caption, _theme != null ? _theme.InvalidDrop : Color.red);
@@ -290,6 +299,14 @@ namespace Pivot.Stations
 
         /// <summary>One line describing the structure's state, shown under the log.</summary>
         protected abstract string Readout();
+
+        /// <summary>
+        /// A Visit, Compare or Found beat, after the station has lit what it names. For a
+        /// station that keeps a mark afterwards, such as a slot known to be sorted. Optional.
+        /// </summary>
+        protected virtual void Highlighted(OpStep step)
+        {
+        }
 
         /// <summary>Per-frame work beyond elements and arrows. Optional.</summary>
         protected virtual void Tick(float deltaTime)
@@ -335,6 +352,7 @@ namespace Pivot.Stations
             if (!Elements.TryGetValue(id, out view)) return;
             Elements.Remove(id);
             if (_lit == id) _lit = 0;
+            if (_litToo == id) _litToo = 0;
 
             TweenRunner.Instance.CancelAll(view.transform);
             view.IdleSuspended = true;
@@ -366,6 +384,7 @@ namespace Pivot.Stations
             Elements.Clear();
             for (int i = _arrows.Count - 1; i >= 0; i--) ReturnArrow(_arrows[i]);
             _lit = 0;
+            _litToo = 0;
         }
 
         protected void MoveTo(int id, Vector3 localPosition, bool instant)
@@ -428,7 +447,9 @@ namespace Pivot.Stations
         {
             NodeView view;
             if (_lit != 0 && Elements.TryGetValue(_lit, out view)) view.SetHighlight(Color.white, 0f);
+            if (_litToo != 0 && Elements.TryGetValue(_litToo, out view)) view.SetHighlight(Color.white, 0f);
             _lit = 0;
+            _litToo = 0;
         }
 
         protected void ShowReadout()
