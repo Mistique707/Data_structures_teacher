@@ -1,0 +1,313 @@
+using System;
+using System.Collections.Generic;
+using NUnit.Framework;
+using Pivot.Core;
+using Pivot.Stations;
+
+namespace Pivot.Tests
+{
+    /// <summary>
+    /// The sorting and graph models: that each algorithm gives the textbook answer, and that
+    /// the moves it narrates, replayed in order from the starting picture, end exactly where
+    /// the model ends. The view only ever plays the narration, so a narration that does not
+    /// add up is a wrong picture on screen.
+    /// </summary>
+    public class AlgorithmModelTests
+    {
+        static readonly int[] Start = { 38, 12, 55, 7, 26, 49, 3, 31 };
+        readonly List<OpStep> _steps = new List<OpStep>(256);
+
+        [SetUp]
+        public void Clear()
+        {
+            _steps.Clear();
+        }
+
+        // ---------------------------------------------------------------- sorting
+
+        static readonly string[] SortNames = { "bubble", "selection", "insertion", "quick", "merge" };
+
+        static void RunSort(SortingModel model, string name, List<OpStep> steps)
+        {
+            switch (name)
+            {
+                case "bubble": model.BubbleSort(steps); break;
+                case "selection": model.SelectionSort(steps); break;
+                case "insertion": model.InsertionSort(steps); break;
+                case "quick": model.QuickSort(steps); break;
+                case "merge": model.MergeSort(steps); break;
+                default: throw new ArgumentException(name);
+            }
+        }
+
+        static Dictionary<int, int> SlotsOf(SortingModel model)
+        {
+            Dictionary<int, int> slots = new Dictionary<int, int>();
+            for (int i = 0; i < model.Count; i++) slots[model.IdAt(i)] = i;
+            return slots;
+        }
+
+        /// <summary>
+        /// Plays Swap and Place steps onto a map of where each item is, checking every Found
+        /// step names an item already in the slot it ends in.
+        /// </summary>
+        static void Replay(Dictionary<int, int> slots, List<OpStep> steps, Dictionary<int, int> final, string sort)
+        {
+            foreach (OpStep step in steps)
+            {
+                if (step.Kind == OpKind.Swap)
+                {
+                    int a = slots[step.A];
+                    slots[step.A] = slots[step.B];
+                    slots[step.B] = a;
+                }
+                else if (step.Kind == OpKind.Place)
+                {
+                    slots[step.A] = step.B;
+                }
+                else if (step.Kind == OpKind.Found && final != null)
+                {
+                    Assert.AreEqual(final[step.A], slots[step.A],
+                        sort + " called an item final before it was in its final slot: " + step.Caption);
+                }
+            }
+        }
+
+        [Test]
+        public void EverySortSortsAndItsNarrationAddsUp([ValueSource(nameof(SortNames))] string sort)
+        {
+            SortingModel model = new SortingModel(Start);
+            for (int round = 0; round < 6; round++)
+            {
+                if (round > 0) model.Scramble(null);
+                Dictionary<int, int> before = SlotsOf(model);
+                Dictionary<int, int> values = new Dictionary<int, int>();
+                for (int i = 0; i < model.Count; i++) values[model.IdAt(i)] = model.ValueAt(i);
+
+                _steps.Clear();
+                RunSort(model, sort, _steps);
+
+                Assert.IsTrue(model.IsSorted(), sort + " sort left the array unsorted in round " + round + ".");
+                for (int i = 0; i < model.Count; i++)
+                {
+                    Assert.AreEqual(values[model.IdAt(i)], model.ValueAt(i), "An item changed value during " + sort + ".");
+                }
+
+                Dictionary<int, int> after = SlotsOf(model);
+                Replay(before, _steps, after, sort);
+                foreach (KeyValuePair<int, int> pair in after)
+                {
+                    Assert.AreEqual(pair.Value, before[pair.Key], sort + " sort's narrated moves end somewhere else.");
+                }
+
+                Assert.AreEqual(OpKind.Settle, _steps[_steps.Count - 1].Kind, sort + " sort should end by settling.");
+            }
+        }
+
+        [Test]
+        public void MergeSortUsesTheTemporaryArrayAndBubbleSortStopsEarly()
+        {
+            SortingModel model = new SortingModel(Start);
+            model.MergeSort(_steps);
+            bool down = false;
+            foreach (OpStep step in _steps)
+            {
+                if (step.Kind == OpKind.Place && step.B >= model.Count) down = true;
+            }
+
+            Assert.IsTrue(down, "Merge sort never placed anything in the temporary array.");
+
+            _steps.Clear();
+            model.BubbleSort(_steps);
+            int compares = 0;
+            foreach (OpStep step in _steps)
+            {
+                if (step.Kind == OpKind.Compare) compares++;
+                Assert.AreNotEqual(OpKind.Swap, step.Kind, "Bubble sort swapped on an array already sorted.");
+            }
+
+            Assert.AreEqual(model.Count - 1, compares, "On a sorted array, one pass and then stop.");
+        }
+
+        [Test]
+        public void BinarySearchRefusesAnUnsortedArrayAndHalvesASortedOne()
+        {
+            SortingModel model = new SortingModel(Start);
+            Assert.AreEqual(-1, model.BinarySearch(31, _steps));
+            Assert.AreEqual(OpKind.Fail, _steps[_steps.Count - 1].Kind, "Binary search ran on an unsorted array.");
+
+            model.QuickSort(null);
+            _steps.Clear();
+            int slot = model.BinarySearch(31, _steps);
+            Assert.AreEqual(31, model.ValueAt(slot), "Binary search found the wrong slot.");
+            Assert.LessOrEqual(Mids(), 4, "Eight items should take at most four looks.");
+
+            _steps.Clear();
+            Assert.AreEqual(-1, model.BinarySearch(40, _steps), "40 is not in the array.");
+            Assert.LessOrEqual(Mids(), 4, "Eight items should take at most four looks, found or not.");
+            Assert.AreEqual(OpKind.Fail, _steps[_steps.Count - 1].Kind);
+        }
+
+        int Mids()
+        {
+            int n = 0;
+            foreach (OpStep step in _steps)
+            {
+                if (step.Kind == OpKind.Marker && step.Pointer == Pointer.Mid && step.B >= 0) n++;
+            }
+
+            return n;
+        }
+
+        [Test]
+        public void LinearSearchChecksEachSlotUntilItFindsIt()
+        {
+            SortingModel model = new SortingModel(Start);
+            Assert.AreEqual(5, model.LinearSearch(49, _steps));
+            Assert.AreEqual(OpKind.Found, _steps[_steps.Count - 1].Kind);
+
+            _steps.Clear();
+            Assert.AreEqual(-1, model.LinearSearch(40, _steps));
+            int visits = 0;
+            foreach (OpStep step in _steps)
+            {
+                if (step.Kind == OpKind.Visit) visits++;
+            }
+
+            Assert.AreEqual(model.Count, visits, "A missing value means every slot is checked.");
+        }
+
+        [Test]
+        public void ScrambleKeepsTheSameItems()
+        {
+            SortingModel model = new SortingModel(Start);
+            model.Scramble(_steps);
+            List<int> values = new List<int>();
+            for (int i = 0; i < model.Count; i++) values.Add(model.ValueAt(i));
+            values.Sort();
+            List<int> expected = new List<int>(Start);
+            expected.Sort();
+            CollectionAssert.AreEqual(expected, values);
+        }
+
+        // ------------------------------------------------------------------ graphs
+
+        const int A = 1, B = 2, C = 3, D = 4, E = 5, F = 6, G = 7;
+
+        static GraphModel Graph()
+        {
+            return new GraphModel(7, GraphStation.Edges);
+        }
+
+        static string Names(IReadOnlyList<int> nodes)
+        {
+            string text = string.Empty;
+            for (int i = 0; i < nodes.Count; i++) text += GraphModel.Name(nodes[i]);
+            return text;
+        }
+
+        [Test]
+        public void BreadthFirstVisitsInWavesAndOnlyReachesEachNodeOnce()
+        {
+            GraphModel graph = Graph();
+            graph.BreadthFirst(A, _steps);
+            Assert.AreEqual("ABCDEGF", Names(graph.Order));
+
+            HashSet<int> reached = new HashSet<int>();
+            HashSet<int> visited = new HashSet<int>();
+            foreach (OpStep step in _steps)
+            {
+                if (step.Kind == OpKind.Link && step.Pointer == Pointer.Next)
+                {
+                    Assert.IsTrue(reached.Add(step.B), GraphModel.Name(step.B) + " was reached twice.");
+                }
+                else if (step.Kind == OpKind.Visit)
+                {
+                    Assert.IsTrue(reached.Contains(step.A), GraphModel.Name(step.A) + " was visited before it was reached.");
+                    visited.Add(step.A);
+                }
+            }
+
+            Assert.AreEqual(7, visited.Count);
+        }
+
+        [Test]
+        public void DepthFirstGoesDeepBeforeWide()
+        {
+            GraphModel graph = Graph();
+            graph.DepthFirst(A, _steps);
+            Assert.AreEqual("ABCEFDG", Names(graph.Order));
+
+            OpStep last = default(OpStep);
+            foreach (OpStep step in _steps)
+            {
+                if (step.Kind == OpKind.Frontier) last = step;
+            }
+
+            Assert.AreEqual(string.Empty, last.Key, "The call stack should be empty at the end.");
+        }
+
+        [Test]
+        public void DijkstraFindsTheCheapestPathNotTheShortestInEdges()
+        {
+            GraphModel graph = Graph();
+            Assert.AreEqual(7, graph.ShortestPath(A, F, _steps));
+            Assert.AreEqual("ACGEF", PathOf(), "The cheapest way to F is A C G E F.");
+
+            // Without C–G, the way through E directly is cheapest.
+            graph.Toggle(graph.EdgeBetween(C, G), null);
+            _steps.Clear();
+            Assert.AreEqual(10, graph.ShortestPath(A, F, _steps));
+            Assert.AreEqual("ACEF", PathOf());
+
+            // Without E–F as well, F is reached through D.
+            graph.Toggle(graph.EdgeBetween(E, F), null);
+            _steps.Clear();
+            Assert.AreEqual(14, graph.ShortestPath(A, F, _steps));
+            Assert.AreEqual("ACBDF", PathOf());
+        }
+
+        [Test]
+        public void DijkstraSaysSoWhenThereIsNoPath()
+        {
+            GraphModel graph = Graph();
+            graph.Toggle(graph.EdgeBetween(D, F), null);
+            graph.Toggle(graph.EdgeBetween(E, F), null);
+            Assert.AreEqual(GraphModel.Unreached, graph.ShortestPath(A, F, _steps));
+            Assert.AreEqual(OpKind.Fail, _steps[_steps.Count - 1].Kind);
+
+            graph.PutAllEdgesBack();
+            Assert.AreEqual(graph.EdgeCount, graph.EdgesOn);
+        }
+
+        /// <summary>The path the narration paints, start first.</summary>
+        string PathOf()
+        {
+            string path = string.Empty;
+            foreach (OpStep step in _steps)
+            {
+                if (step.Kind != OpKind.Link || step.Pointer != Pointer.Path) continue;
+                if (path.Length == 0) path = GraphModel.Name(step.A);
+                Assert.AreEqual(path[path.Length - 1].ToString(), GraphModel.Name(step.A), "The path is not continuous.");
+                path += GraphModel.Name(step.B);
+            }
+
+            return path;
+        }
+
+        [Test]
+        public void TheAdjacencyListNamesEveryEdgeTwice()
+        {
+            GraphModel graph = Graph();
+            graph.AdjacencyList(_steps);
+            int mentions = 0;
+            foreach (OpStep step in _steps)
+            {
+                if (step.Kind != OpKind.Visit) continue;
+                mentions += step.Caption.Split('(').Length - 1;
+            }
+
+            Assert.AreEqual(graph.EdgeCount * 2, mentions, "An undirected edge is in both its nodes' lists.");
+        }
+    }
+}
