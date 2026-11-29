@@ -59,6 +59,9 @@ namespace Pivot.Core
         /// <summary>The number of buckets becomes B.</summary>
         Resize,
 
+        /// <summary>Elements A and B trade slots.</summary>
+        Swap,
+
         /// <summary>The operation is over; the view settles onto the model's final state.</summary>
         Settle
     }
@@ -132,6 +135,11 @@ namespace Pivot.Core
         public static OpStep Place(int id, int slot, string caption)
         {
             return new OpStep(OpKind.Place, id, slot, Pointer.None, 0, null, caption);
+        }
+
+        public static OpStep Swap(int a, int b, string caption)
+        {
+            return new OpStep(OpKind.Swap, a, b, Pointer.None, 0, null, caption);
         }
 
         public static OpStep Resize(int count, string caption)

@@ -408,5 +408,99 @@ namespace Pivot.Tests
                     all[i] + " is not in bucket " + HashMapModel.HashOf(all[i]) % 8 + " after the rehash.");
             }
         }
+
+        // ------------------------------------------------------------------ heap
+
+        [Test]
+        public void Heap_ComesOutInOrderWhateverOrderItWentIn()
+        {
+            HeapModel heap = new HeapModel(15);
+            int[] values = { 35, 12, 50, 5, 20, 41, 8, 30, 3 };
+            for (int i = 0; i < values.Length; i++)
+            {
+                Assert.IsTrue(heap.Insert(values[i], _steps));
+                Assert.IsTrue(heap.IsHeap(), "Heap order broke after inserting " + values[i] + ".");
+            }
+
+            List<int> taken = new List<int>();
+            int value;
+            while (heap.ExtractMin(_steps, out value))
+            {
+                taken.Add(value);
+                Assert.IsTrue(heap.IsHeap(), "Heap order broke after taking " + value + ".");
+            }
+
+            CollectionAssert.AreEqual(new[] { 3, 5, 8, 12, 20, 30, 35, 41, 50 }, taken);
+        }
+
+        [Test]
+        public void Heap_InsertNarratesEverySwapOnTheWayUp()
+        {
+            HeapModel heap = new HeapModel(15);
+            heap.BuildFrom(new[] { 5, 10, 8, 20, 30 });
+            Assert.IsTrue(heap.IsHeap());
+
+            heap.Insert(1, _steps);
+
+            int create = _steps.FindIndex(s => s.Kind == OpKind.Create);
+            Assert.AreEqual(5, _steps[create].B, "1 should go into slot 5, the next free one.");
+            Assert.AreEqual(2, Count(OpKind.Swap), "1 swaps with 8, then with 5, and reaches the root.");
+            Assert.AreEqual(1, heap.ValueAt(0));
+            Assert.AreEqual(OpKind.Settle, _steps[_steps.Count - 1].Kind);
+            StringAssert.Contains("root", _steps[_steps.Count - 2].Caption);
+        }
+
+        [Test]
+        public void Heap_ExtractMovesTheLastItemUpBeforeSiftingItDown()
+        {
+            HeapModel heap = new HeapModel(15);
+            heap.BuildFrom(new[] { 3, 5, 8, 12, 20, 41, 50 });
+            int root = heap.IdAt(0);
+            int last = heap.IdAt(6);
+
+            int value;
+            heap.ExtractMin(_steps, out value);
+
+            Assert.AreEqual(3, value);
+            int removed = _steps.FindIndex(s => s.Kind == OpKind.Remove && s.A == root);
+            int placed = _steps.FindIndex(s => s.Kind == OpKind.Place && s.A == last && s.B == 0);
+            int firstSwap = _steps.FindIndex(s => s.Kind == OpKind.Swap);
+            Assert.IsTrue(removed >= 0 && removed < placed && placed < firstSwap,
+                "Expected: the root leaves, the last item takes its place, then it sifts down.");
+            Assert.AreEqual(5, heap.ValueAt(0), "5 is the new minimum.");
+            Assert.IsTrue(heap.IsHeap());
+        }
+
+        [Test]
+        public void Heap_FullAndEmptyAreRefusedAndChangeNothing()
+        {
+            HeapModel heap = new HeapModel(3);
+            heap.BuildFrom(new[] { 1, 2, 3 });
+            Assert.IsFalse(heap.Insert(4, _steps));
+            StringAssert.StartsWith("The heap is full", _steps[_steps.Count - 1].Caption);
+            Assert.AreEqual(3, heap.Count);
+
+            heap.Clear(_steps);
+            _steps.Clear();
+            int value;
+            Assert.IsFalse(heap.ExtractMin(_steps, out value));
+            StringAssert.StartsWith("The heap is empty", _steps[_steps.Count - 1].Caption);
+        }
+
+        [Test]
+        public void Heap_HeapifyBuildsInPlaceFromTheLastParentBack()
+        {
+            HeapModel heap = new HeapModel(15);
+            int[] values = { 35, 12, 50, 5, 20, 41, 8, 30, 3 };
+            heap.Heapify(values, _steps);
+
+            Assert.IsTrue(heap.IsHeap());
+            Assert.AreEqual(values.Length, heap.Count);
+            Assert.AreEqual(values.Length, Count(OpKind.Create), "Every value goes into the array once.");
+            Assert.AreEqual(3, heap.ValueAt(0));
+
+            int firstVisit = _steps.FindIndex(s => s.Kind == OpKind.Visit);
+            StringAssert.Contains("slot 3", _steps[firstVisit].Caption, "Nine values: the last parent is slot 3.");
+        }
     }
 }
