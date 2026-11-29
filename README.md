@@ -19,6 +19,15 @@ back one step at a time, and a board beside the station says what each step did 
 - **Min-heap (priority queue).** insert, extractMin, peek, size, isEmpty, clear, and
   build-heap. Drawn twice, as the tree and as the array it is stored in, with the same
   slot numbers on both.
+- **Weighted graph.** Breadth-first search, depth-first search, Dijkstra's shortest path
+  and the adjacency list, on seven nodes. Nodes turn sand when first reached and blue
+  once visited, orange arrows show the edge each node was reached by, and a row
+  underneath shows what waits: BFS's queue, DFS's call stack, or Dijkstra's priority
+  queue. Two edges can be taken out to change the answer.
+- **Sorting and searching.** Bubble, selection, insertion, quick and merge sort, linear
+  search and binary search, on an array of eight drawn as a bar chart. A slot turns
+  green when its item is in its final place, merge sort brings out its temporary array,
+  and binary search shows low, mid and high and greys out the half it has ruled out.
 
 ## Running it
 
@@ -27,7 +36,7 @@ Open the project in **Unity 6000.5.4f1** (URP, XR Interaction Toolkit 3, Input S
 
 A session starts at the title screen. Its buttons take you to a station, and the
 **next station** button on every board (or **N**) walks the lab in order: tree, linked
-list, hash map, heap, queue, stack, then back to the title.
+list, hash map, heap, graph, sorting, queue, stack, then back to the title.
 
 The rig is chosen at startup: a headset if an XR loader is running, otherwise the
 desktop rig. `Assets/_Project/Settings/StartupConfig.asset` can force either.
@@ -64,7 +73,8 @@ starter rig.
 ## Presenting an operation
 
 - Each board's orange **Demo** button runs a short scripted show, for example deleting
-  from the middle of a doubly linked list.
+  from the middle of a doubly linked list, or BFS and then Dijkstra on the same graph to
+  show that the fewest edges is not always the cheapest way.
 - Press **Enter** (or the board's **step** button) while an operation is playing to
   hold it and show one beat per press. Timed playback returns when it finishes.
 - The **speed** button cycles normal, half, quarter and double speed for the session.
@@ -85,10 +95,13 @@ Unity Hub must be running for the licence, and the project must not be open in t
 Editor at the same time.
 
 - **EditMode** covers the models (the tree, rotations, layout, the stack, queue, linked
-  list, hash map and heap), and checks the saved scene and prefabs as files.
+  list, hash map, heap, the five sorts, both searches and the graph searches), and checks
+  the saved scene and prefabs as files. For each sort, the moves it narrates are replayed
+  and must end where the sort ends.
 - **PlayMode** drives the lab through the real input devices: the mouse clicking board
   buttons, the keyboard's keys, and grabs in the tree. It also checks things like the
-  doubly linked delete re-pointing both neighbours before the node disappears.
+  doubly linked delete re-pointing both neighbours before the node disappears, and
+  Dijkstra painting A, C, G, E, F as the cheapest way to F.
 
 ## Layout
 
