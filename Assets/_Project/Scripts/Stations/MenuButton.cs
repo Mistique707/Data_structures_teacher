@@ -22,7 +22,6 @@ namespace Pivot.Stations
         [SerializeField] MeshRenderer _face;
         [SerializeField] TMP_Text _label;
         [SerializeField] ThemeSO _theme;
-        [SerializeField] Color _colour = new Color(0.18f, 0.22f, 0.30f);
 
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
@@ -49,7 +48,7 @@ namespace Pivot.Stations
             _interactable.selectEntered.AddListener(OnSelected);
             _interactable.hoverEntered.AddListener(OnHoverEntered);
             _interactable.hoverExited.AddListener(OnHoverExited);
-            Tint(_colour);
+            Untint();
         }
 
         void OnDisable()
@@ -66,18 +65,24 @@ namespace Pivot.Stations
 
         void OnHoverEntered(HoverEnterEventArgs args)
         {
-            Tint(Color.Lerp(_colour, _theme != null ? _theme.Held : Color.white, 0.45f));
+            if (_face == null) return;
+            Color colour = _face.sharedMaterial != null ? _face.sharedMaterial.GetColor(BaseColor) : Color.grey;
+            Tint(Color.Lerp(colour, _theme != null ? _theme.Held : Color.white, 0.45f));
         }
 
         void OnHoverExited(HoverExitEventArgs args)
         {
-            Tint(_colour);
+            Untint();
         }
 
         public void Press()
         {
             Presses++;
-            TweenRunner.Instance.Punch(transform, _rest, -0.12f, 0.25f, _theme != null ? _theme.Pop : null);
+            // In and back out: the theme's pop curve ends at the punched size, so it is not used here.
+            Transform self = transform;
+            Vector3 rest = _rest;
+            TweenRunner.Instance.ScaleTo(self, rest * 0.88f, 0.06f, null,
+                () => TweenRunner.Instance.ScaleTo(self, rest, 0.12f, null));
             AudioService.Fire(Sfx.UIPress);
             _pressed.Invoke();
         }
@@ -86,10 +91,15 @@ namespace Pivot.Stations
         {
             if (_face == null) return;
             if (_block == null) _block = new MaterialPropertyBlock();
-
             _face.GetPropertyBlock(_block);
             _block.SetColor(BaseColor, colour);
             _face.SetPropertyBlock(_block);
+        }
+
+        /// <summary>Back to the shared material, so buttons at rest batch together.</summary>
+        void Untint()
+        {
+            if (_face != null) _face.SetPropertyBlock(null);
         }
 
 #if UNITY_EDITOR

@@ -174,7 +174,9 @@ namespace Pivot.Stations
                     _cells[i].Show(i, at, colour);
                     if (fresh && !instant && _theme != null)
                     {
-                        Tweens.Punch(_cells[i].transform, Vector3.one, _theme.SpawnPunch, _theme.PopDuration, _theme.Pop, null);
+                        Transform cell = _cells[i].transform;
+                        Tweens.Punch(cell, Vector3.one, _theme.SpawnPunch, _theme.PopDuration, _theme.Pop,
+                            () => Tweens.ScaleTo(cell, Vector3.one, 0.12f, null));
                     }
                 }
                 else
@@ -244,10 +246,7 @@ namespace Pivot.Stations
                     NodeView view;
                     if (!Elements.TryGetValue(step.A, out view)) break;
                     view.SetText(_model.KeyOf(step.A) + " = " + step.Value);
-                    if (_theme != null)
-                    {
-                        Tweens.Punch(view.Body, view.RestScale, _theme.SpawnPunch, _theme.PopDuration, _theme.Pop, null);
-                    }
+                    Pulse(view);
 
                     break;
                 }
@@ -261,7 +260,7 @@ namespace Pivot.Stations
                     break;
 
                 case OpKind.Resize:
-                    Rehash(step.A);
+                    Rehash(step.B);
                     break;
 
                 case OpKind.Place:

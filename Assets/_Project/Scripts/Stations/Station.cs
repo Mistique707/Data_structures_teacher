@@ -35,6 +35,9 @@ namespace Pivot.Stations
         [SerializeField] int _prewarmElements = 10;
         [SerializeField] int _prewarmArrows = 12;
 
+        [Tooltip("How far labels stand out from an element, as a multiple of its largest dimension.")]
+        [SerializeField] float _labelPush = 0.55f;
+
         [Header("Pace")]
         [Tooltip("Seconds per beat, as a multiple of the theme's step beat.")]
         [SerializeField, Range(0.3f, 3f)] float _beatScale = 1.2f;
@@ -62,6 +65,13 @@ namespace Pivot.Stations
         public StationBoard Board
         {
             get { return _board; }
+        }
+
+        /// <summary>The element drawn for a model id, or null if none is.</summary>
+        public NodeView ElementOf(int id)
+        {
+            NodeView view;
+            return Elements.TryGetValue(id, out view) ? view : null;
         }
 
         /// <summary>True while an operation is playing or waiting to.</summary>
@@ -148,7 +158,11 @@ namespace Pivot.Stations
             {
                 NodeView view = pair.Value;
                 view.ApplyIdle(_idle, _theme);
-                if (viewer != null) view.FaceLabel(viewer.position, view.Body.lossyScale.x * 0.55f);
+                if (viewer != null)
+                {
+                    Vector3 size = view.Body.lossyScale;
+                    view.FaceLabel(viewer.position, Mathf.Max(size.x, Mathf.Max(size.y, size.z)) * _labelPush);
+                }
             }
 
             for (int i = 0; i < _arrows.Count; i++) _arrows[i].Tick(dt);
@@ -230,15 +244,20 @@ namespace Pivot.Stations
             NodeView view = _elementPool.Rent();
             view.Acquire(id, value, localPosition, _theme != null ? _theme.ColourForDepth(1) : Color.cyan, _theme);
             Elements[id] = view;
-
-            if (_theme != null)
-            {
-                view.IdleSuspended = true;
-                TweenRunner.Instance.Punch(view.Body, view.RestScale, _theme.SpawnPunch, _theme.PopDuration, _theme.Pop,
-                    () => view.IdleSuspended = false);
-            }
-
+            Pulse(view);
             return view;
+        }
+
+        /// <summary>
+        /// Swells an element and lets it settle back. The theme's pop curve ends at the
+        /// swollen size, so the return is its own short tween, with idle held off until then.
+        /// </summary>
+        protected void Pulse(NodeView view)
+        {
+            if (_theme == null) return;
+            view.IdleSuspended = true;
+            TweenRunner.Instance.Punch(view.Body, view.RestScale, _theme.SpawnPunch, _theme.PopDuration, _theme.Pop,
+                () => TweenRunner.Instance.ScaleTo(view.Body, view.RestScale, 0.12f, null, () => view.IdleSuspended = false));
         }
 
         /// <summary>Takes an element away with a shrink, then back to the pool.</summary>

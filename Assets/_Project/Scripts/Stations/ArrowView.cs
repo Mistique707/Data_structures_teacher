@@ -18,7 +18,7 @@ namespace Pivot.Stations
         [SerializeField] MeshRenderer _shaftRenderer;
         [SerializeField] MeshRenderer _headRenderer;
 
-        [SerializeField] float _radius = 0.014f;
+        [SerializeField] float _radius = 0.016f;
         [SerializeField] float _headLength = 0.07f;
         [SerializeField] float _headRadius = 0.035f;
 
@@ -143,11 +143,11 @@ namespace Pivot.Stations
             Quaternion rotation = Quaternion.FromToRotation(Vector3.up, direction);
             Vector3 baseOfHead = tip - direction * _headLength;
 
-            // The tube mesh runs -1..1 in object Y, hence the half length.
+            // The tube mesh has radius 1 and runs -1..1 in object Y, hence the half length.
             _shaft.SetPositionAndRotation((start + baseOfHead) * 0.5f, rotation);
-            _shaft.localScale = new Vector3(_radius * 2f, Mathf.Max((baseOfHead - start).magnitude * 0.5f, 0.0001f), _radius * 2f);
+            _shaft.localScale = new Vector3(_radius, Mathf.Max((baseOfHead - start).magnitude * 0.5f, 0.0001f), _radius);
 
-            // The cone mesh has its base at y = 0 and its tip at y = 1.
+            // The cone mesh has radius 0.5, its base at y = 0 and its tip at y = 1.
             _head.SetPositionAndRotation(baseOfHead, rotation);
             _head.localScale = new Vector3(_headRadius * 2f, _headLength, _headRadius * 2f);
         }
