@@ -286,6 +286,44 @@ namespace Pivot.PlayTests
         }
 
         /// <summary>
+        /// The heap is one array drawn two ways. After an insert and an extract, every slot of
+        /// the array row shows what the model holds there, every item sits in the tree at the
+        /// same slot, and an edge leads into each occupied slot but the root.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheHeapKeepsItsTreeAndItsArrayInStep()
+        {
+            yield return Open();
+            HeapStation heap = Object.FindAnyObjectByType<HeapStation>();
+            Assert.AreEqual(3, heap.Model.ValueAt(0), "The starting heap's minimum is 3.");
+
+            yield return Click(FindButton(heap, "insert"));
+            yield return Settled(heap, 15f);
+            Assert.AreEqual(7, heap.Model.Count, "insert did not add an item.");
+            Assert.IsTrue(heap.Model.IsHeap(), "insert broke heap order.");
+
+            yield return Click(FindButton(heap, "extractMin"));
+            yield return Settled(heap, 15f);
+            Assert.AreEqual(6, heap.Model.Count, "extractMin did not take an item.");
+            Assert.AreEqual(4, heap.Model.ValueAt(0), "With 3 gone, the 4 just inserted is the minimum.");
+            Assert.IsTrue(heap.Model.IsHeap(), "extractMin broke heap order.");
+
+            for (int slot = 0; slot < heap.Model.Capacity; slot++)
+            {
+                bool used = slot < heap.Model.Count;
+                Assert.AreEqual(used ? heap.Model.ValueAt(slot).ToString() : string.Empty, heap.Cell(slot).Value,
+                    "Array slot " + slot + " shows the wrong value.");
+                Assert.AreEqual(used && slot > 0, heap.EdgeInto(slot) != null, "Slot " + slot + "'s edge is wrong.");
+                if (!used) continue;
+
+                NodeView item = heap.ElementOf(heap.Model.IdAt(slot));
+                Assert.IsNotNull(item, "Slot " + slot + "'s item is not drawn.");
+                Assert.Less(Vector3.Distance(heap.Tree(slot), item.BasePosition), 1e-3f,
+                    "Slot " + slot + "'s item is not in slot " + slot + " of the tree.");
+            }
+        }
+
+        /// <summary>
         /// Enter, or the board's step button for a headset, holds the running operation and
         /// shows one beat per press; timed playback returns once everything queued is done.
         /// Run at normal speed so a beat cannot slip through between the presses.

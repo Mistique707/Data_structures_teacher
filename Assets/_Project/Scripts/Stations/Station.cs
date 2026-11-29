@@ -251,7 +251,8 @@ namespace Pivot.Stations
 
             OpStep step = _beats[_beat++];
             BeatsPlayed++;
-            _beatLeft = step.Kind == OpKind.Settle ? Beat * 0.6f : Beat;
+            // Beats with nothing to read go quickly: settling, and clearing away before a rebuild.
+            _beatLeft = step.Kind == OpKind.Settle ? Beat * 0.6f : step.Caption == null ? Beat * 0.25f : Beat;
 
             if (step.Caption != null && _board != null) _board.Append(step.Caption);
 

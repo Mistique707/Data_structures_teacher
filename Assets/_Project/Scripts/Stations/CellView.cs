@@ -13,6 +13,9 @@ namespace Pivot.Stations
         [SerializeField] MeshRenderer _tile;
         [SerializeField] TMP_Text _index;
 
+        [Tooltip("Optional. Shows what the slot holds, for an array drawn beside another view of the same data.")]
+        [SerializeField] TMP_Text _value;
+
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         MaterialPropertyBlock _block;
@@ -28,6 +31,17 @@ namespace Pivot.Stations
             if (_index != null) _index.text = index.ToString();
             SetColour(colour);
             gameObject.SetActive(true);
+        }
+
+        /// <summary>What the slot holds, or nothing for an empty slot.</summary>
+        public void SetValue(string value)
+        {
+            if (_value != null) _value.text = value;
+        }
+
+        public string Value
+        {
+            get { return _value != null ? _value.text : null; }
         }
 
         public void Hide()
@@ -56,6 +70,12 @@ namespace Pivot.Stations
         {
             _tile = tile;
             _index = index;
+        }
+
+        public void EditorBind(MeshRenderer tile, TMP_Text index, TMP_Text value)
+        {
+            EditorBind(tile, index);
+            _value = value;
         }
 #endif
     }
