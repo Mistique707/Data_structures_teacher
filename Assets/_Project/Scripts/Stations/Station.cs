@@ -54,8 +54,14 @@ namespace Pivot.Stations
         int _beat;
         float _beatLeft;
         bool _playing;
+        bool _stepping;
+        bool _stepRequested;
         int _lit;
         float _idle;
+
+        const string StepHint = "Stepping: press Enter, or the step button, for the next step.";
+        static readonly float[] Speeds = { 1f, 0.5f, 0.25f, 2f };
+        static readonly string[] SpeedNames = { "normal", "half speed", "quarter speed", "double speed" };
 
         public string Title
         {
@@ -78,6 +84,15 @@ namespace Pivot.Stations
         public bool Busy
         {
             get { return _playing || _waiting.Count > 0; }
+        }
+
+        /// <summary>How many beats this station has shown since the lab started.</summary>
+        public int BeatsPlayed { get; private set; }
+
+        /// <summary>True while the running operation waits for a step between beats.</summary>
+        public bool Stepping
+        {
+            get { return _stepping; }
         }
 
         /// <summary>Raised when the last queued operation has finished playing.</summary>
@@ -142,14 +157,58 @@ namespace Pivot.Stations
             else run();
         }
 
+        /// <summary>
+        /// Takes whatever is playing one beat at a time from here on: this press shows the
+        /// next beat, and so does every press after it. Timed playback comes back once the
+        /// operation, and anything queued behind it, has finished. Does nothing when idle.
+        /// </summary>
+        public void Step()
+        {
+            if (!Busy) return;
+            if (!_stepping)
+            {
+                _stepping = true;
+                if (_board != null) _board.SetReadout(StepHint);
+            }
+
+            _stepRequested = true;
+        }
+
+        /// <summary>Cycles how fast everything in the lab animates, for presenting. Not saved.</summary>
+        public void CycleSpeed()
+        {
+            int next = 0;
+            for (int i = 0; i < Speeds.Length; i++)
+            {
+                if (Mathf.Approximately(TweenRunner.SpeedMultiplier, Speeds[i])) next = (i + 1) % Speeds.Length;
+            }
+
+            TweenRunner.SpeedMultiplier = Speeds[next];
+            if (_board != null && !Busy) _board.SetHeadline("Animation speed: " + SpeedNames[next] + ".", Neutral);
+        }
+
         void LateUpdate()
         {
             float dt = Time.deltaTime;
 
+            PivotActions actions = PivotActions.Instance;
+            if (actions != null && actions.Step != null && actions.Step.WasPressedThisFrame()) Step();
+
             if (_playing)
             {
-                _beatLeft -= dt;
-                if (_beatLeft <= 0f) NextBeat();
+                if (_stepping)
+                {
+                    if (_stepRequested)
+                    {
+                        _stepRequested = false;
+                        NextBeat();
+                    }
+                }
+                else
+                {
+                    _beatLeft -= dt;
+                    if (_beatLeft <= 0f) NextBeat();
+                }
             }
 
             _idle += dt;
@@ -176,6 +235,7 @@ namespace Pivot.Stations
             if (_beat >= _beats.Count)
             {
                 _playing = false;
+                if (_waiting.Count == 0) _stepping = false;
                 ShowReadout();
 
                 if (_waiting.Count > 0)
@@ -190,6 +250,7 @@ namespace Pivot.Stations
             }
 
             OpStep step = _beats[_beat++];
+            BeatsPlayed++;
             _beatLeft = step.Kind == OpKind.Settle ? Beat * 0.6f : Beat;
 
             if (step.Caption != null && _board != null) _board.Append(step.Caption);
@@ -371,7 +432,7 @@ namespace Pivot.Stations
 
         protected void ShowReadout()
         {
-            if (_board != null) _board.SetReadout(Readout());
+            if (_board != null) _board.SetReadout(_stepping ? StepHint : Readout());
         }
 
         protected static Transform Viewer()

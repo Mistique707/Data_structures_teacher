@@ -75,8 +75,8 @@ namespace Pivot.Tests
             Dictionary<string, string> sources = RuntimeSources();
 
             Assert.IsNotNull(FindReader(sources, "Grab"), "The search missed Grab, which the interactor reads.");
-            Assert.IsNull(FindReader(sources, "Step"),
-                "The search claims something reads Step. If that is now true, list it in the " +
+            Assert.IsNull(FindReader(sources, "HoldLook"),
+                "The search claims something reads HoldLook. If that is now true, list it in the " +
                 "overlay and pick a different unread action for this control.");
         }
 

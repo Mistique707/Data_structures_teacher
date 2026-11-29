@@ -285,6 +285,57 @@ namespace Pivot.PlayTests
             StringAssert.Contains("4 entries in 8 buckets", hash.Board.Readout, "The readout did not follow the grow.");
         }
 
+        /// <summary>
+        /// Enter, or the board's step button for a headset, holds the running operation and
+        /// shows one beat per press; timed playback returns once everything queued is done.
+        /// Run at normal speed so a beat cannot slip through between the presses.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator EnterAndTheStepButtonTakeAnOperationOneBeatAtATime()
+        {
+            yield return Open();
+            TweenRunner.SpeedMultiplier = 1f;
+            StackStation stack = Object.FindAnyObjectByType<StackStation>();
+
+            yield return Click(FindButton(stack, "Demo: overflow"));
+            yield return Tap(_keyboard.enterKey, PivotActions.Instance.Step, "Enter");
+            Assert.IsTrue(stack.Stepping, "Enter during an operation did not start stepping.");
+            StringAssert.Contains("Stepping", stack.Board.Readout, "The board does not say it is stepping.");
+
+            int held = stack.BeatsPlayed;
+            yield return Seconds(2f);
+            Assert.AreEqual(held, stack.BeatsPlayed, "The operation kept playing on its own while stepping.");
+
+            yield return Tap(_keyboard.enterKey, PivotActions.Instance.Step, "Enter");
+            Assert.AreEqual(held + 1, stack.BeatsPlayed, "Enter did not show exactly one more beat.");
+
+            yield return Click(FindButton(stack, "step"));
+            Assert.AreEqual(held + 2, stack.BeatsPlayed, "The step button did not show exactly one more beat.");
+
+            for (int i = 0; i < 400 && stack.Busy; i++)
+            {
+                stack.Step();
+                yield return null;
+            }
+
+            Assert.IsFalse(stack.Busy, "Stepping never reached the end of the demo.");
+            Assert.IsFalse(stack.Stepping, "Stepping did not end with the demo.");
+            Assert.AreEqual(4, stack.Model.Count, "Six pushes, one overflow and two pops should leave four.");
+            StringAssert.Contains("4 of 6", stack.Board.Readout, "The readout did not come back after stepping.");
+        }
+
+        [UnityTest]
+        public IEnumerator TheSpeedButtonSlowsTheLabDown()
+        {
+            yield return Open();
+            TweenRunner.SpeedMultiplier = 1f;
+            QueueStation queue = Object.FindAnyObjectByType<QueueStation>();
+
+            yield return Click(FindButton(queue, "speed"));
+            Assert.AreEqual(0.5f, TweenRunner.SpeedMultiplier, 1e-4f, "speed did not halve the pace.");
+            StringAssert.Contains("half speed", queue.Board.Headline, "The board does not say what the pace is now.");
+        }
+
         [UnityTest]
         public IEnumerator TheTreeMenuInsertsAValue()
         {

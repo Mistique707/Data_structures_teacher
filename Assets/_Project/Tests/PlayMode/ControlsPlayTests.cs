@@ -301,8 +301,8 @@ namespace Pivot.PlayTests
                 Assert.IsFalse(lines[i].StartsWith("-"), "A help row has no binding: '" + lines[i].Trim() + "'.");
             }
 
-            // The three that used to be listed while nothing read them.
-            StringAssert.DoesNotContain("Step", text, "Step is listed, and nothing reads it.");
+            // The two that used to be listed while nothing read them. Step was the third,
+            // until the stations' step-through mode gave it a reader.
             StringAssert.DoesNotContain("Look (hold)", text, "HoldLook is listed, and nothing reads it.");
             StringAssert.DoesNotContain("Look (toggle)", text, "ToggleLook is listed, and nothing reads it.");
         }

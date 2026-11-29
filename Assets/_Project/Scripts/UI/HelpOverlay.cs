@@ -30,7 +30,7 @@ namespace Pivot.UI
         /// <summary>
         /// Every row the overlay shows. An action is only listed once something in the
         /// game reads it: a help screen that names a key that does nothing is worse than
-        /// a gap. Step, HoldLook and ToggleLook are bound in the asset and are not here
+        /// a gap. HoldLook and ToggleLook are bound in the asset and are not here
         /// for exactly that reason. HelpOverlayRowTests checks every row against the
         /// runtime code, so a row cannot be added ahead of the feature it describes.
         /// </summary>
@@ -49,6 +49,7 @@ namespace Pivot.UI
             new Row("Start again", "Reset"),
             new Row("Empty tree: order lesson", "OrderLesson"),
             new Row("Next station", "NextStation"),
+            new Row("Step through an operation", "Step"),
             new Row("Release cursor", "Menu"),
             new Row("This list", "Help")
         };
