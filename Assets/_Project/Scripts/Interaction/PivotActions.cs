@@ -59,6 +59,7 @@ namespace Pivot.Interaction
         public InputAction Redo { get; private set; }
         public InputAction Reset { get; private set; }
         public InputAction OrderLesson { get; private set; }
+        public InputAction NextStation { get; private set; }
 
         void Awake()
         {
@@ -117,6 +118,7 @@ namespace Pivot.Interaction
             Redo = Find("Redo");
             Reset = Find("Reset");
             OrderLesson = Find("OrderLesson");
+            NextStation = Find("NextStation");
         }
 
         void OnEnable()

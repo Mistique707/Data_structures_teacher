@@ -43,6 +43,8 @@ namespace Pivot.Interaction
         /// <summary>The transform labels turn to face and the tree frames against.</summary>
         public Transform Viewer { get; private set; }
 
+        GameObject _active;
+
         void Awake()
         {
             if (_instance != null && _instance != this)
@@ -95,6 +97,7 @@ namespace Pivot.Interaction
             if (_desktopRig != null) _desktopRig.SetActive(!vr);
 
             GameObject active = vr ? _vrRig : _desktopRig;
+            _active = active;
             if (active == null)
             {
                 Debug.LogError("[Pivot] Rig: " + mode + " selected but no rig is assigned.");
@@ -111,6 +114,37 @@ namespace Pivot.Interaction
 
             MouseRayInteractor mouse = active.GetComponentInChildren<MouseRayInteractor>(true);
             if (mouse != null) mouse.SetCamera(ActiveCamera);
+        }
+
+        /// <summary>
+        /// Moves whoever is in the lab to stand at a point, facing another. The desktop rig
+        /// walks with a character controller, which has its own teleport; a headset's origin
+        /// is turned about the head and slid so the head lands over the point, since the
+        /// person's own position inside the play area is theirs.
+        /// </summary>
+        public void Travel(Vector3 stand, Vector3 lookAt)
+        {
+            if (_active == null) return;
+
+            DesktopLocomotion walker = _active.GetComponentInChildren<DesktopLocomotion>();
+            if (walker != null)
+            {
+                walker.StandAt(stand, lookAt);
+                return;
+            }
+
+            Transform origin = _active.transform;
+            Transform head = Viewer != null ? Viewer : origin;
+            Vector3 facing = lookAt - stand;
+            facing.y = 0f;
+            if (facing.sqrMagnitude < 1e-4f) return;
+
+            float turn = Mathf.DeltaAngle(head.eulerAngles.y, Quaternion.LookRotation(facing).eulerAngles.y);
+            origin.RotateAround(head.position, Vector3.up, turn);
+
+            Vector3 slide = stand - head.position;
+            slide.y = 0f;
+            origin.position += slide;
         }
 
 #if UNITY_EDITOR

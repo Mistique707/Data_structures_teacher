@@ -296,7 +296,12 @@ namespace Pivot.Interaction
             distance = Mathf.Clamp(distance * 1.3f, 1.2f, 6f);
 
             Vector3 target = bounds.center;
-            Vector3 stand = target + new Vector3(0f, 0f, -1f) * distance;
+            StandAt(target + new Vector3(0f, 0f, -1f) * distance, target);
+        }
+
+        /// <summary>Teleports to stand on a point of the floor, looking at another point.</summary>
+        public void StandAt(Vector3 stand, Vector3 target)
+        {
             stand.y = 0f;
 
             // CharacterController owns the position, so it has to be disabled for a

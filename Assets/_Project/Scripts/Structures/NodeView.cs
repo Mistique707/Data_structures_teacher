@@ -180,6 +180,13 @@ namespace Pivot.Structures
             if (_label != null) _label.SetText("{0}", value);
         }
 
+        /// <summary>Shows text rather than a number, for an element that holds more than one.</summary>
+        public void SetText(string text)
+        {
+            _value = int.MinValue;
+            if (_label != null) _label.text = text;
+        }
+
         public void SetColour(Color colour)
         {
             _colour = colour;

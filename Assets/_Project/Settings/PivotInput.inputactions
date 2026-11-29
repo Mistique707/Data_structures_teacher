@@ -166,6 +166,15 @@
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
+                },
+                {
+                    "name": "NextStation",
+                    "type": "Button",
+                    "id": "ce4e3348-ab55-4361-b9bc-152cb1dc29ae",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
                 }
             ],
             "bindings": [
@@ -452,6 +461,17 @@
                     "processors": "",
                     "groups": "Desktop",
                     "action": "OrderLesson",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "a2157375-d21b-45d5-9671-a1b0a90d9370",
+                    "path": "<Keyboard>/n",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Desktop",
+                    "action": "NextStation",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

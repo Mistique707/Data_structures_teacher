@@ -208,6 +208,7 @@ namespace Pivot.PlayTests
                 { "Redo", a => HoldKey(_keyboard.yKey, a, Held) },
                 { "Reset", a => HoldKey(_keyboard.rKey, a, Held) },
                 { "OrderLesson", a => HoldKey(_keyboard.oKey, a, Held) },
+                { "NextStation", a => HoldKey(_keyboard.nKey, a, Held) },
             };
         }
 
