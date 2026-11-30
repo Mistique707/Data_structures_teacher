@@ -17,6 +17,11 @@ namespace Pivot.Stations
     /// turn, which is also how a demo strings several together: the model always matches
     /// the end of the operation on screen, so the view can settle onto it.
     ///
+    /// In "by hand" mode the model still runs, so the station knows the right answer, but
+    /// each step a hand could do (put an item in a slot, swap two, take one out, pick the
+    /// node a search visits next) waits for the learner to do it. The board says what to
+    /// do, a wrong move goes back and says why, and the step button does the move for you.
+    ///
     /// Elements are node bubbles, the same as the tree's, pooled under the stage.
     /// </summary>
     public abstract class Station : MonoBehaviour
@@ -42,6 +47,21 @@ namespace Pivot.Stations
         [Tooltip("Seconds per beat, as a multiple of the theme's step beat.")]
         [SerializeField, Range(0.3f, 3f)] float _beatScale = 1.2f;
 
+        [Header("By hand")]
+        [Tooltip("The board's mode button. Its label says which mode the lab is in.")]
+        [SerializeField] MenuButton _modeButton;
+
+        [Tooltip("Where a new item waits to be put in place by hand. Optional; shown only by hand.")]
+        [SerializeField] Transform _tray;
+
+        [Tooltip("Where an item is dropped to take it out. Optional; shown only by hand.")]
+        [SerializeField] Transform _out;
+
+        [SerializeField] float _outRadius = 0.3f;
+
+        public const int NoTarget = -1;
+        public const int OutTarget = -2;
+
         protected readonly Dictionary<int, NodeView> Elements = new Dictionary<int, NodeView>(32);
         protected readonly List<OpStep> Steps = new List<OpStep>(64);
 
@@ -59,10 +79,67 @@ namespace Pivot.Stations
         int _lit;
         int _litToo;
         float _idle;
+        string _headline;
+
+        // By hand: the step waiting for the learner, and the element in their hand.
+        bool _awaiting;
+        OpStep _taskStep;
+        HandTask _task;
+        int _misses;
+        int _doneByHand;
+        int _doneForThem;
+        int _missesThisRun;
+        NodeView _dragging;
+        ElementGrab _dragGrab;
+        bool _dropPending;
+
+        static bool s_byHand;
 
         const string StepHint = "Stepping: press Enter, or the step button, for the next step.";
+        const string MoveHint = "Drag it into place. Stuck? The step button does this move for you.";
+        const string PickHint = "Grab it. Stuck? The step button does this one for you.";
         static readonly float[] Speeds = { 1f, 0.5f, 0.25f, 2f };
         static readonly string[] SpeedNames = { "normal", "half speed", "quarter speed", "double speed" };
+
+        // ------------------------------------------------------------------ mode
+
+        /// <summary>True when operations wait for the learner to do each step by hand.</summary>
+        public static bool ByHand
+        {
+            get { return s_byHand; }
+        }
+
+        /// <summary>Raised when the lab switches between watching and doing by hand.</summary>
+        public static event Action ByHandChanged;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetMode()
+        {
+            s_byHand = false;
+            ByHandChanged = null;
+        }
+
+        /// <summary>Switches every station in the lab at once. Not saved.</summary>
+        public static void SetByHand(bool byHand)
+        {
+            if (s_byHand == byHand) return;
+            s_byHand = byHand;
+            Action handler = ByHandChanged;
+            if (handler != null) handler();
+        }
+
+        /// <summary>The mode button on a board.</summary>
+        public void ToggleByHand()
+        {
+            SetByHand(!s_byHand);
+        }
+
+        public static string ModeLabel
+        {
+            get { return s_byHand ? "mode: by hand" : "mode: watch"; }
+        }
+
+        // ------------------------------------------------------------------ state
 
         public string Title
         {
@@ -96,6 +173,36 @@ namespace Pivot.Stations
             get { return _stepping; }
         }
 
+        /// <summary>True while a step waits for the learner's hand.</summary>
+        public bool AwaitingHand
+        {
+            get { return _awaiting; }
+        }
+
+        /// <summary>The step waiting for the learner's hand, when <see cref="AwaitingHand"/>.</summary>
+        public HandTask Task
+        {
+            get { return _task; }
+        }
+
+        /// <summary>True while the learner carries an element.</summary>
+        public bool Carrying
+        {
+            get { return _dragging != null; }
+        }
+
+        /// <summary>Steps done right by hand since the lab started.</summary>
+        public int Handled { get; private set; }
+
+        /// <summary>Wrong moves since the lab started.</summary>
+        public int Mistakes { get; private set; }
+
+        /// <summary>How many wrong moves the learner has made on the current step.</summary>
+        public int Misses
+        {
+            get { return _misses; }
+        }
+
         /// <summary>Raised when the last queued operation has finished playing.</summary>
         public event Action Finished;
 
@@ -115,6 +222,16 @@ namespace Pivot.Stations
             if (_arrowPrefab != null) _arrowPool = new ComponentPool<ArrowView>(_arrowPrefab, _stage, _prewarmArrows);
         }
 
+        protected virtual void OnEnable()
+        {
+            ByHandChanged += ModeChanged;
+        }
+
+        protected virtual void OnDisable()
+        {
+            ByHandChanged -= ModeChanged;
+        }
+
         protected virtual void Start()
         {
             if (_board != null)
@@ -126,6 +243,33 @@ namespace Pivot.Stations
             Build();
             Settle(true);
             ShowReadout();
+            ShowMode();
+        }
+
+        void ModeChanged()
+        {
+            ShowMode();
+            if (!s_byHand && _awaiting) Complete(true);
+            if (_board != null && !Busy)
+            {
+                _board.SetHeadline(s_byHand
+                    ? "By hand: press an operation, then do each step yourself."
+                    : "Watch: operations play by themselves.", Neutral);
+            }
+        }
+
+        void ShowMode()
+        {
+            if (_modeButton != null) _modeButton.SetLabel(ModeLabel);
+            if (_tray != null && _tray.gameObject.activeSelf != s_byHand) _tray.gameObject.SetActive(s_byHand);
+            if (_out != null && _out.gameObject.activeSelf != s_byHand) _out.gameObject.SetActive(s_byHand);
+            foreach (KeyValuePair<int, NodeView> pair in Elements) Grabbable(pair.Value);
+        }
+
+        void Grabbable(NodeView view)
+        {
+            ElementGrab grab = view.GetComponent<ElementGrab>();
+            if (grab != null) grab.Bind(this, s_byHand);
         }
 
         // ------------------------------------------------------------- operations
@@ -138,6 +282,10 @@ namespace Pivot.Stations
         {
             Action run = () =>
             {
+                _headline = headline;
+                _doneByHand = 0;
+                _doneForThem = 0;
+                _missesThisRun = 0;
                 if (_board != null)
                 {
                     _board.ClearLog();
@@ -145,6 +293,7 @@ namespace Pivot.Stations
                 }
 
                 Steps.Clear();
+                Starting();
                 operation();
                 _beats.Clear();
                 _beats.AddRange(Steps);
@@ -162,10 +311,18 @@ namespace Pivot.Stations
         /// Takes whatever is playing one beat at a time from here on: this press shows the
         /// next beat, and so does every press after it. Timed playback comes back once the
         /// operation, and anything queued behind it, has finished. Does nothing when idle.
+        ///
+        /// While a step waits for the learner's hand, it does that step for them instead.
         /// </summary>
         public void Step()
         {
             if (!Busy) return;
+            if (_awaiting)
+            {
+                _stepRequested = true;
+                return;
+            }
+
             if (!_stepping)
             {
                 _stepping = true;
@@ -195,9 +352,23 @@ namespace Pivot.Stations
             PivotActions actions = PivotActions.Instance;
             if (actions != null && actions.Step != null && actions.Step.WasPressedThisFrame()) Step();
 
+            if (_dragging != null)
+            {
+                if (_dropPending) Drop();
+                else Drag();
+            }
+
             if (_playing)
             {
-                if (_stepping)
+                if (_awaiting)
+                {
+                    if (_stepRequested)
+                    {
+                        _stepRequested = false;
+                        Complete(true);
+                    }
+                }
+                else if (_stepping)
                 {
                     if (_stepRequested)
                     {
@@ -238,6 +409,7 @@ namespace Pivot.Stations
                 _playing = false;
                 if (_waiting.Count == 0) _stepping = false;
                 ShowReadout();
+                Summarise();
 
                 if (_waiting.Count > 0)
                 {
@@ -252,6 +424,19 @@ namespace Pivot.Stations
 
             OpStep step = _beats[_beat++];
             BeatsPlayed++;
+
+            HandTask task;
+            if (s_byHand && AsTask(step, out task))
+            {
+                Begin(step, task);
+                return;
+            }
+
+            Play(step);
+        }
+
+        void Play(OpStep step)
+        {
             // Beats with nothing to read go quickly: settling, and clearing away before a rebuild.
             _beatLeft = step.Kind == OpKind.Settle ? Beat * 0.6f : step.Caption == null ? Beat * 0.25f : Beat;
 
@@ -286,6 +471,207 @@ namespace Pivot.Stations
             }
         }
 
+        // ---------------------------------------------------------------- by hand
+
+        /// <summary>After an operation done by hand, how it went.</summary>
+        void Summarise()
+        {
+            int steps = _doneByHand + _doneForThem;
+            if (steps == 0 || _board == null) return;
+
+            string text = _headline + " done: " + _doneByHand + " of " + steps + (steps == 1 ? " step" : " steps") +
+                          " by hand, " + _missesThisRun + (_missesThisRun == 1 ? " miss." : " misses.");
+            bool clean = _doneForThem == 0 && _missesThisRun == 0;
+            _board.SetHeadline(text, clean && _theme != null ? _theme.ValidDrop : Neutral);
+            _doneByHand = 0;
+            _doneForThem = 0;
+            _missesThisRun = 0;
+        }
+
+        void Begin(OpStep step, HandTask task)
+        {
+            _awaiting = true;
+            _taskStep = step;
+            _task = task;
+            _misses = 0;
+            _stepRequested = false;
+
+            Prepare(step, task);
+            if (task.Focus != 0) Light(task.Focus, _theme != null ? _theme.ComparisonPath : Color.yellow);
+
+            if (_board != null)
+            {
+                _board.SetHeadline("Your turn: " + task.Prompt, _theme != null ? _theme.Held : Color.yellow);
+                _board.SetReadout(task.Kind == HandKind.Pick ? PickHint : MoveHint);
+            }
+
+            AudioService.Fire(Sfx.Chime);
+        }
+
+        /// <summary>The step is done, by the learner or for them; it now plays as it would have.</summary>
+        void Complete(bool forThem)
+        {
+            if (!_awaiting) return;
+            _awaiting = false;
+            EndDrag();
+            Unlight();
+
+            if (forThem) _doneForThem++;
+            else
+            {
+                _doneByHand++;
+                Handled++;
+            }
+
+            if (_board != null)
+            {
+                _board.SetHeadline(forThem ? "Done for you. Watch what it changed." : "Right.",
+                    forThem ? Neutral : _theme != null ? _theme.ValidDrop : Color.green);
+                ShowReadout();
+            }
+
+            if (!forThem) AudioService.Fire(Sfx.Snap, 1.1f);
+            Play(_taskStep);
+        }
+
+        void Wrong(string reason)
+        {
+            _misses++;
+            _missesThisRun++;
+            Mistakes++;
+            if (_board != null)
+            {
+                string text = _misses < 2 || _taskStep.Caption == null
+                    ? "Not quite. " + reason + " " + _task.Prompt
+                    : "Not quite. The next step is: " + _taskStep.Caption;
+                _board.SetHeadline(text, _theme != null ? _theme.InvalidDrop : Color.red);
+            }
+
+            // From the second miss on, the element the step is about lights up.
+            if (_misses >= 2)
+            {
+                Unlight();
+                Color hint = _theme != null ? _theme.ValidDrop : Color.green;
+                Light(_task.Element, hint);
+                if (_task.Other != 0)
+                {
+                    _litToo = _lit;
+                    Light(_task.Other, hint);
+                }
+            }
+
+            AudioService.Fire(Sfx.Error);
+        }
+
+        /// <summary>Called by an element when a hand takes it.</summary>
+        public void Grabbed(NodeView view, ElementGrab grab)
+        {
+            if (!_awaiting || view == null) return;
+            int id = view.NodeId;
+
+            if (_task.Kind == HandKind.Pick)
+            {
+                if (id == _task.Element) Complete(false);
+                else Wrong("That is not the one.");
+                return;
+            }
+
+            if (!_task.Moves(id))
+            {
+                Wrong("That one does not move now.");
+                return;
+            }
+
+            EndDrag();
+            _dragging = view;
+            _dragGrab = grab;
+            _dropPending = false;
+            TweenRunner.Instance.CancelAll(view.transform);
+            view.Held = true;
+            view.IdleSuspended = true;
+            if (_theme != null) view.SetHighlight(_theme.Held, 0.35f);
+            AudioService.Fire(Sfx.Whoosh);
+        }
+
+        /// <summary>Called by an element when the hand lets go. Dealt with next frame, once the release has finished.</summary>
+        public void Released(NodeView view)
+        {
+            if (view != null && view == _dragging) _dropPending = true;
+        }
+
+        /// <summary>
+        /// Slides the held element over the station's plane, to where the hand points from
+        /// the viewer's eye: under the cursor on a desktop, under the controller in a headset.
+        /// </summary>
+        void Drag()
+        {
+            Transform viewer = Viewer();
+            Vector3 hand = _dragGrab != null ? _dragGrab.HandPoint : _dragging.transform.position;
+            Vector3 point = hand;
+            if (viewer != null)
+            {
+                Vector3 normal = _stage.forward;
+                Vector3 direction = hand - viewer.position;
+                float along = Vector3.Dot(direction, normal);
+                if (Mathf.Abs(along) > 1e-4f)
+                {
+                    float t = Vector3.Dot(_stage.position - viewer.position, normal) / along;
+                    if (t > 0f) point = viewer.position + direction * t;
+                }
+            }
+
+            // Just in front of everything else on the stage, so it is never hidden while carried.
+            _dragging.transform.position = point - _stage.forward * 0.12f;
+        }
+
+        void Drop()
+        {
+            NodeView view = _dragging;
+            Vector3 local = _stage.InverseTransformPoint(view.transform.position);
+            int target = TargetUnder(local);
+            bool right = _awaiting && _task.Accepts(view.NodeId, target);
+            EndDrag();
+
+            if (right)
+            {
+                Complete(false);
+                return;
+            }
+
+            MoveTo(view.NodeId, view.BasePosition, false);
+            Wrong(target == NoTarget ? "Drop it right on a place." : "Not there.");
+        }
+
+        void EndDrag()
+        {
+            if (_dragging == null) return;
+            _dragging.Held = false;
+            _dragging.IdleSuspended = false;
+            _dragging.SetHighlight(Color.white, 0f);
+            _dragging = null;
+            _dragGrab = null;
+            _dropPending = false;
+        }
+
+        /// <summary>What a drop at a point on the stage lands on: the bin, or one of the station's own targets.</summary>
+        int TargetUnder(Vector3 local)
+        {
+            if (_out != null)
+            {
+                Vector3 bin = _stage.InverseTransformPoint(_out.position);
+                bin.z = local.z;
+                if (Vector3.Distance(bin, local) < _outRadius) return OutTarget;
+            }
+
+            return Target(local);
+        }
+
+        /// <summary>Where new items wait to be placed by hand, in the stage's space.</summary>
+        protected Vector3 TrayPoint
+        {
+            get { return _tray != null ? _stage.InverseTransformPoint(_tray.position) : Vector3.zero; }
+        }
+
         // -------------------------------------------------------------- for stations
 
         /// <summary>Shows the model's starting state, instantly.</summary>
@@ -299,6 +685,45 @@ namespace Pivot.Stations
 
         /// <summary>One line describing the structure's state, shown under the log.</summary>
         protected abstract string Readout();
+
+        /// <summary>
+        /// By hand: whether this step is one the learner does, and what doing it looks like.
+        /// Steps that are not stay narration and play by themselves. None by default.
+        /// </summary>
+        protected virtual bool AsTask(OpStep step, out HandTask task)
+        {
+            task = default(HandTask);
+            return false;
+        }
+
+        /// <summary>An operation is about to run. For a station to reset what it noted about the last one.</summary>
+        protected virtual void Starting()
+        {
+        }
+
+        /// <summary>The step after the one playing, or a Note if there is none. For a task decided by what follows.</summary>
+        protected OpStep PeekNext()
+        {
+            return _beat < _beats.Count ? _beats[_beat] : OpStep.Note(null);
+        }
+
+        /// <summary>
+        /// By hand: gets a step ready for the learner. By default, an item about to be
+        /// created appears on the tray, to be dragged into place.
+        /// </summary>
+        protected virtual void Prepare(OpStep step, HandTask task)
+        {
+            if (step.Kind == OpKind.Create && task.Kind == HandKind.Move && ElementOf(step.A) == null)
+            {
+                Spawn(step.A, step.Value, TrayPoint);
+            }
+        }
+
+        /// <summary>By hand: which of the station's drop targets is at a point on the stage, or <see cref="NoTarget"/>.</summary>
+        protected virtual int Target(Vector3 local)
+        {
+            return NoTarget;
+        }
 
         /// <summary>
         /// A Visit, Compare or Found beat, after the station has lit what it names. For a
@@ -318,11 +743,24 @@ namespace Pivot.Stations
             get { return _theme != null ? _theme.Label : Color.white; }
         }
 
+        /// <summary>
+        /// Draws an element for a model id. One already drawn (an item put in place by hand
+        /// before its step played) is kept and moved instead of drawn twice.
+        /// </summary>
         protected NodeView Spawn(int id, int value, Vector3 localPosition)
         {
+            NodeView existing;
+            if (Elements.TryGetValue(id, out existing))
+            {
+                existing.SetValue(value);
+                MoveTo(id, localPosition, false);
+                return existing;
+            }
+
             NodeView view = _elementPool.Rent();
             view.Acquire(id, value, localPosition, _theme != null ? _theme.ColourForDepth(1) : Color.cyan, _theme);
             Elements[id] = view;
+            Grabbable(view);
             Pulse(view);
             return view;
         }
@@ -353,6 +791,7 @@ namespace Pivot.Stations
             Elements.Remove(id);
             if (_lit == id) _lit = 0;
             if (_litToo == id) _litToo = 0;
+            if (_dragging == view) EndDrag();
 
             TweenRunner.Instance.CancelAll(view.transform);
             view.IdleSuspended = true;
@@ -374,6 +813,7 @@ namespace Pivot.Stations
         /// <summary>Removes every element and arrow at once, for rebuilding from scratch.</summary>
         protected void ClearAll()
         {
+            EndDrag();
             foreach (KeyValuePair<int, NodeView> pair in Elements)
             {
                 TweenRunner.Instance.CancelAll(pair.Value.transform);
@@ -393,6 +833,7 @@ namespace Pivot.Stations
             if (!Elements.TryGetValue(id, out view)) return;
 
             view.SetBasePosition(localPosition);
+            if (view == _dragging) return;
             if (instant)
             {
                 TweenRunner.Instance.Cancel(view.transform, TweenChannel.LocalPosition);
@@ -435,6 +876,26 @@ namespace Pivot.Stations
             }
         }
 
+        /// <summary>The nearest of some points to a point on the stage, within a reach; or <see cref="NoTarget"/>.</summary>
+        protected static int Nearest(Vector3 local, Vector3[] points, int count, float reach)
+        {
+            int best = NoTarget;
+            float bestDistance = reach * reach;
+            for (int i = 0; i < count; i++)
+            {
+                float dx = points[i].x - local.x;
+                float dy = points[i].y - local.y;
+                float distance = dx * dx + dy * dy;
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = i;
+                }
+            }
+
+            return best;
+        }
+
         void Light(int id, Color colour)
         {
             NodeView view;
@@ -446,8 +907,8 @@ namespace Pivot.Stations
         void Unlight()
         {
             NodeView view;
-            if (_lit != 0 && Elements.TryGetValue(_lit, out view)) view.SetHighlight(Color.white, 0f);
-            if (_litToo != 0 && Elements.TryGetValue(_litToo, out view)) view.SetHighlight(Color.white, 0f);
+            if (_lit != 0 && Elements.TryGetValue(_lit, out view) && view != _dragging) view.SetHighlight(Color.white, 0f);
+            if (_litToo != 0 && Elements.TryGetValue(_litToo, out view) && view != _dragging) view.SetHighlight(Color.white, 0f);
             _lit = 0;
             _litToo = 0;
         }
@@ -473,6 +934,13 @@ namespace Pivot.Stations
             _stage = stage;
             _elementPrefab = elementPrefab;
             _arrowPrefab = arrowPrefab;
+        }
+
+        public void EditorBindHands(MenuButton modeButton, Transform tray, Transform bin)
+        {
+            _modeButton = modeButton;
+            _tray = tray;
+            _out = bin;
         }
 #endif
     }

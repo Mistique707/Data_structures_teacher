@@ -170,6 +170,12 @@ namespace Pivot.Structures
             gameObject.SetActive(false);
         }
 
+        /// <summary>The number shown, or int.MinValue when it shows text instead.</summary>
+        public int Value
+        {
+            get { return _value; }
+        }
+
         public void SetValue(int value)
         {
             if (_value == value) return;

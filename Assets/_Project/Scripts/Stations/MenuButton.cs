@@ -34,6 +34,12 @@ namespace Pivot.Stations
             get { return _label != null ? _label.text : null; }
         }
 
+        /// <summary>Changes what the button says, for a button that shows a setting.</summary>
+        public void SetLabel(string label)
+        {
+            if (_label != null && _label.text != label) _label.text = label;
+        }
+
         /// <summary>How many times it has been pressed, by anything.</summary>
         public int Presses { get; private set; }
 
