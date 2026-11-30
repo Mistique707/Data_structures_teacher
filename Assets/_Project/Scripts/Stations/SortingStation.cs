@@ -43,6 +43,17 @@ namespace Pivot.Stations
 
         SortingModel _model;
         readonly Dictionary<int, int> _slotOf = new Dictionary<int, int>(16);
+        enum Doing
+        {
+            Nothing,
+            Sorting,
+            Merging,
+            Linear,
+            Binary
+        }
+
+        Doing _doing;
+        string _rule;
         int _searchLow = -1;
         int _searchHigh = -1;
 
@@ -97,22 +108,30 @@ namespace Pivot.Stations
 
         public void BubbleSort()
         {
-            Run("Bubble sort", () => Sort(_model.BubbleSort));
+            Run("Bubble sort", () => Sort(_model.BubbleSort, Doing.Sorting,
+                "Bubble sort walks left to right, swapping neighbours that are out of order. Make the next swap: " +
+                "drag one item onto the other."));
         }
 
         public void SelectionSort()
         {
-            Run("Selection sort", () => Sort(_model.SelectionSort));
+            Run("Selection sort", () => Sort(_model.SelectionSort, Doing.Sorting,
+                "Selection sort swaps the smallest unsorted item to the front of the unsorted part. Make that swap: " +
+                "drag one item onto the other."));
         }
 
         public void InsertionSort()
         {
-            Run("Insertion sort", () => Sort(_model.InsertionSort));
+            Run("Insertion sort", () => Sort(_model.InsertionSort, Doing.Sorting,
+                "Insertion sort moves the item left past each bigger neighbour. Make the next move: drag it onto " +
+                "the neighbour it passes."));
         }
 
         public void QuickSort()
         {
-            Run("Quick sort", () => Sort(_model.QuickSort));
+            Run("Quick sort", () => Sort(_model.QuickSort, Doing.Sorting,
+                "Quick sort: items smaller than the pivot go to the left side, then the pivot goes between the sides. " +
+                "Make the next swap: drag one item onto the other."));
         }
 
         public void MergeSort()
@@ -120,13 +139,15 @@ namespace Pivot.Stations
             Run("Merge sort", () =>
             {
                 ShowTemp(true);
-                Sort(_model.MergeSort);
+                Sort(_model.MergeSort, Doing.Merging,
+                    "Merge: compare the front items of the two runs being merged. The smaller goes next: drag it down " +
+                    "into the next slot of the temporary array.");
             });
         }
 
         public void Shuffle()
         {
-            Run("Shuffle", () => Sort(_model.Scramble));
+            Run("Shuffle", () => Sort(_model.Scramble, Doing.Nothing, null));
         }
 
         public void LinearSearch49()
@@ -134,6 +155,7 @@ namespace Pivot.Stations
             Run("Linear search for 49", () =>
             {
                 HideSearch();
+                _doing = Doing.Linear;
                 _model.LinearSearch(49, Steps);
             });
         }
@@ -153,6 +175,7 @@ namespace Pivot.Stations
             Run("Binary search for " + target, () =>
             {
                 HideSearch();
+                _doing = Doing.Binary;
                 _model.BinarySearch(target, Steps);
             });
         }
@@ -176,11 +199,73 @@ namespace Pivot.Stations
             BinarySearch31();
         }
 
-        void Sort(System.Action<List<OpStep>> sort)
+        void Sort(System.Action<List<OpStep>> sort, Doing doing, string rule)
         {
+            _doing = doing;
+            _rule = rule;
             HideSearch();
             for (int i = 0; i < _cells.Length; i++) _cells[i].SetColour(Plain);
             sort(Steps);
+        }
+
+        // ------------------------------------------------------------- by hand
+
+        protected override void Starting()
+        {
+            _doing = Doing.Nothing;
+            _rule = null;
+        }
+
+        protected override bool AsTask(OpStep step, out HandTask task)
+        {
+            task = default(HandTask);
+            switch (_doing)
+            {
+                case Doing.Sorting:
+                {
+                    if (step.Kind != OpKind.Swap) return false;
+                    int a, b;
+                    if (!_slotOf.TryGetValue(step.A, out a) || !_slotOf.TryGetValue(step.B, out b)) return false;
+                    task = HandTask.Swap(step.A, b, step.B, a, _rule);
+                    return true;
+                }
+
+                case Doing.Merging:
+                {
+                    // The comparison is the decision; the move into the temporary array that follows is its answer.
+                    if (step.Kind != OpKind.Compare) return false;
+                    OpStep next = PeekNext();
+                    if (next.Kind != OpKind.Place || next.B < _cells.Length) return false;
+                    task = HandTask.Move(next.A, next.B, _rule);
+                    return true;
+                }
+
+                case Doing.Linear:
+                    if (step.Kind != OpKind.Visit && step.Kind != OpKind.Found) return false;
+                    task = HandTask.Pick(step.A, "Linear search for 49 checks every slot in turn, from the start. " +
+                                                 "Grab the item it checks next.");
+                    return true;
+
+                case Doing.Binary:
+                    if (step.Kind != OpKind.Marker || step.Pointer != Pointer.Mid || step.B < 0) return false;
+                    task = HandTask.Pick(_model.IdAt(step.B), "Binary search looks halfway between low and high, " +
+                                                              "rounding down. Grab the item at mid.");
+                    return true;
+            }
+
+            return false;
+        }
+
+        protected override int Target(Vector3 local)
+        {
+            bool temp = local.y < -0.35f;
+            CellView[] row = temp ? _temp : _cells;
+            for (int i = 0; i < row.Length; i++)
+            {
+                if (Mathf.Abs(row[i].transform.localPosition.x - local.x) < 0.18f) return temp ? _cells.Length + i : i;
+            }
+
+            return NoTarget;
         }
 
         // ---------------------------------------------------------------- view

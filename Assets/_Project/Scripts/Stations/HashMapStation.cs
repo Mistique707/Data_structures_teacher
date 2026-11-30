@@ -119,7 +119,11 @@ namespace Pivot.Stations
 
         public void Clear()
         {
-            Run("clear()", () => _model.Clear(Steps));
+            Run("clear()", () =>
+            {
+                _quiet = true;
+                _model.Clear(Steps);
+            });
         }
 
         /// <summary>
@@ -139,7 +143,88 @@ namespace Pivot.Stations
 
         void Put(string key, int value)
         {
-            Run("put(\"" + key + "\", " + value + ")", () => _model.Put(key, value, Steps));
+            Run("put(\"" + key + "\", " + value + ")", () =>
+            {
+                _model.Put(key, value, Steps);
+
+                // A put that adds an entry: by hand, the learner hashes it into its bucket.
+                for (int i = 0; i < Steps.Count; i++)
+                {
+                    if (Steps[i].Kind != OpKind.Create) continue;
+                    _newId = Steps[i].A;
+                    _newKey = key;
+                    _newValue = value;
+                }
+            });
+        }
+
+        // ------------------------------------------------------------- by hand
+
+        int _newId;
+        string _newKey;
+        int _newValue;
+        bool _quiet;
+
+        protected override void Starting()
+        {
+            _newId = 0;
+            _quiet = false;
+        }
+
+        protected override bool AsTask(OpStep step, out HandTask task)
+        {
+            task = default(HandTask);
+            switch (step.Kind)
+            {
+                case OpKind.Marker:
+                {
+                    if (step.Pointer != Pointer.Bucket || _newId == 0 || ElementOf(_newId) != null) return false;
+                    int hash = HashMapModel.HashOf(_newKey);
+                    task = HandTask.Move(_newId, step.B, "hash(\"" + _newKey + "\") = " + hash + ", and there are " + _shown +
+                                                         " buckets. Drag the new entry from the tray to bucket " + hash +
+                                                         " mod " + _shown + ".");
+                    return true;
+                }
+
+                case OpKind.Place:
+                {
+                    string key = _model.KeyOf(step.A);
+                    int hash = HashMapModel.HashOf(key);
+                    task = HandTask.Move(step.A, step.B, "Rehash: " + key + " has hash " + hash + ". Drag it to bucket " +
+                                                         hash + " mod " + _shown + " in the bigger table.");
+                    return true;
+                }
+
+                case OpKind.Remove:
+                    if (_quiet) return false;
+                    task = HandTask.Move(step.A, OutTarget, "Its chain now skips it, so nothing refers to it. Drag the " +
+                                                            "entry to the bin.");
+                    return true;
+            }
+
+            return false;
+        }
+
+        protected override void Prepare(OpStep step, HandTask task)
+        {
+            if (step.Kind == OpKind.Marker && task.Element == _newId && ElementOf(_newId) == null)
+            {
+                SpawnEntry(_newId, _newKey, _newValue, TrayPoint);
+                return;
+            }
+
+            base.Prepare(step, task);
+        }
+
+        protected override int Target(Vector3 local)
+        {
+            if (local.y > 0.45f || local.y < -1.8f) return NoTarget;
+            for (int b = 0; b < _shown; b++)
+            {
+                if (Mathf.Abs(BucketAt(b, _shown).x - local.x) < _spacing * 0.5f) return b;
+            }
+
+            return NoTarget;
         }
 
         // ---------------------------------------------------------------- view

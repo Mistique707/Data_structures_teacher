@@ -109,6 +109,39 @@ namespace Pivot.Stations
             for (int i = 0; i < 6; i++) Enqueue();
         }
 
+        // ------------------------------------------------------------- by hand
+
+        protected override bool AsTask(OpStep step, out HandTask task)
+        {
+            switch (step.Kind)
+            {
+                case OpKind.Create:
+                    task = HandTask.Move(step.A, step.B, "enqueue(" + step.Value + "): a queue adds at the rear. Drag " +
+                                                         "the new item from the tray to the slot it goes in.");
+                    return true;
+                case OpKind.Remove:
+                    task = HandTask.Move(step.A, OutTarget, "A queue takes from the front. Drag the item that leaves " +
+                                                            "to the bin.");
+                    return true;
+            }
+
+            task = default(HandTask);
+            return false;
+        }
+
+        protected override int Target(Vector3 local)
+        {
+            for (int i = 0; i < _cells.Length; i++)
+            {
+                Vector3 at = Slot(i);
+                float dx = at.x - local.x;
+                float dy = at.y - local.y;
+                if (dx * dx + dy * dy < 0.24f * 0.24f) return i;
+            }
+
+            return NoTarget;
+        }
+
         // ---------------------------------------------------------------- view
 
         protected override void Build()

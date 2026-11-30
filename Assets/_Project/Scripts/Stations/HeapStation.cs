@@ -33,6 +33,7 @@ namespace Pivot.Stations
         readonly Dictionary<int, int> _slotOf = new Dictionary<int, int>(16);
         readonly Dictionary<int, int> _valueOf = new Dictionary<int, int>(16);
         int _nextInsert;
+        bool _building;
 
         public HeapModel Model
         {
@@ -105,7 +106,11 @@ namespace Pivot.Stations
 
         public void Clear()
         {
-            Run("clear()", () => _model.Clear(Steps));
+            Run("clear()", () =>
+            {
+                _building = true;
+                _model.Clear(Steps);
+            });
         }
 
         public void ResetHeap()
@@ -120,7 +125,11 @@ namespace Pivot.Stations
 
         public void BuildHeap()
         {
-            Run("Build a heap from " + BuildValues.Length + " values", () => _model.Heapify(BuildValues, Steps));
+            Run("Build a heap from " + BuildValues.Length + " values", () =>
+            {
+                _building = true;
+                _model.Heapify(BuildValues, Steps);
+            });
         }
 
         /// <summary>The show: build a heap the fast way, then take the smallest out three times.</summary>
@@ -128,6 +137,67 @@ namespace Pivot.Stations
         {
             BuildHeap();
             for (int i = 0; i < 3; i++) ExtractMin();
+        }
+
+        // ------------------------------------------------------------- by hand
+
+        protected override void Starting()
+        {
+            _building = false;
+        }
+
+        protected override bool AsTask(OpStep step, out HandTask task)
+        {
+            task = default(HandTask);
+            switch (step.Kind)
+            {
+                case OpKind.Create:
+                    if (_building) return false;
+                    task = HandTask.Move(step.A, step.B, "insert(" + step.Value + "): a heap adds at the end of the " +
+                                                         "array, the next free slot. Drag the new item there, in the tree or the array.");
+                    return true;
+
+                case OpKind.Swap:
+                {
+                    int a, b;
+                    if (!_slotOf.TryGetValue(step.A, out a) || !_slotOf.TryGetValue(step.B, out b)) return false;
+                    task = HandTask.Swap(step.A, b, step.B, a, "Heap order: no parent may be larger than its children. " +
+                                                              "Swap the pair that is out of order: drag one onto the other.");
+                    return true;
+                }
+
+                case OpKind.Remove:
+                    if (_building) return false;
+                    task = HandTask.Move(step.A, OutTarget, "extractMin(): the smallest is always at the root. " +
+                                                            "Drag it to the bin.");
+                    return true;
+
+                case OpKind.Place:
+                    task = HandTask.Move(step.A, step.B, "The root is empty, and the tree must stay complete. Move the " +
+                                                         "last item in the array up into the root.");
+                    return true;
+            }
+
+            return false;
+        }
+
+        protected override int Target(Vector3 local)
+        {
+            for (int slot = 0; slot < _slots.Length; slot++)
+            {
+                Vector3 at = Tree(slot);
+                float dx = at.x - local.x;
+                float dy = at.y - local.y;
+                if (dx * dx + dy * dy < 0.18f * 0.18f) return slot;
+            }
+
+            for (int slot = 0; slot < _cells.Length; slot++)
+            {
+                Vector3 at = _cells[slot].transform.localPosition;
+                if (Mathf.Abs(at.x - local.x) < 0.1f && Mathf.Abs(at.y - local.y) < 0.16f) return slot;
+            }
+
+            return NoTarget;
         }
 
         // ---------------------------------------------------------------- view

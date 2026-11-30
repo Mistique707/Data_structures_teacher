@@ -23,10 +23,35 @@ namespace Pivot.UI
 
         [SerializeField] TMP_Text _controls;
 
+        [Tooltip("Switches every station between watching an operation and doing it by hand.")]
+        [SerializeField] MenuButton _modeButton;
+
+        void OnEnable()
+        {
+            Station.ByHandChanged += ShowMode;
+        }
+
+        void OnDisable()
+        {
+            Station.ByHandChanged -= ShowMode;
+        }
+
         void Start()
         {
             if (_guide != null) _guide.Place(_stop);
             if (_controls != null) _controls.text = Controls();
+            ShowMode();
+        }
+
+        /// <summary>The title's mode button: the same switch as the one on every board.</summary>
+        public void ToggleMode()
+        {
+            Station.SetByHand(!Station.ByHand);
+        }
+
+        void ShowMode()
+        {
+            if (_modeButton != null) _modeButton.SetLabel(Station.ModeLabel);
         }
 
         static string Controls()
@@ -44,6 +69,7 @@ namespace Pivot.UI
             }
 
             text.Append("\n<b>Headset</b>\nPoint a controller at a button and squeeze the grip; the same grip grabs a node. Left stick moves; right stick turns, or push it forward to teleport.");
+            text.Append("\n\n<b>Mode</b>\nWatch: an operation plays by itself. By hand: the board says what to do, and you grab, drag and drop each step yourself.");
             return text.ToString();
         }
 
@@ -58,11 +84,12 @@ namespace Pivot.UI
         }
 
 #if UNITY_EDITOR
-        public void EditorBind(StationGuide guide, int stop, TMP_Text controls)
+        public void EditorBind(StationGuide guide, int stop, TMP_Text controls, MenuButton modeButton)
         {
             _guide = guide;
             _stop = stop;
             _controls = controls;
+            _modeButton = modeButton;
         }
 #endif
     }

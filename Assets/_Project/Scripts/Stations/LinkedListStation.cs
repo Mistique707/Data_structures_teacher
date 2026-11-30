@@ -138,7 +138,11 @@ namespace Pivot.Stations
 
         public void Search40()
         {
-            Run("search(40)", () => _model.Search(40, Steps));
+            Run("search(40)", () =>
+            {
+                _walking = true;
+                _model.Search(40, Steps);
+            });
         }
 
         public void Reverse()
@@ -154,12 +158,20 @@ namespace Pivot.Stations
         public void ToggleKind()
         {
             bool doubly = !_model.Doubly;
-            Run(doubly ? "Make it doubly linked" : "Make it singly linked", () => _model.SetDoubly(doubly, Steps));
+            Run(doubly ? "Make it doubly linked" : "Make it singly linked", () =>
+            {
+                _quiet = true;
+                _model.SetDoubly(doubly, Steps);
+            });
         }
 
         public void Clear()
         {
-            Run("clear()", () => _model.Clear(Steps));
+            Run("clear()", () =>
+            {
+                _quiet = true;
+                _model.Clear(Steps);
+            });
         }
 
         public void ResetList()
@@ -190,6 +202,72 @@ namespace Pivot.Stations
             if (_model.Count < _room) return false;
             Steps.Add(OpStep.Fail("The bench has room for " + _room + " nodes. Delete one first."));
             return true;
+        }
+
+        // ------------------------------------------------------------- by hand
+
+        bool _walking;
+        bool _quiet;
+
+        protected override void Starting()
+        {
+            _walking = false;
+            _quiet = false;
+        }
+
+        protected override bool AsTask(OpStep step, out HandTask task)
+        {
+            task = default(HandTask);
+            if (_quiet) return false;
+
+            switch (step.Kind)
+            {
+                case OpKind.Link:
+                {
+                    if (step.B == 0) return false;
+                    string prompt;
+                    switch (step.Pointer)
+                    {
+                        case Pointer.Next:
+                        case Pointer.Prev:
+                            string field = step.Pointer == Pointer.Next ? ".next" : ".prev";
+                            prompt = ValueText(step.A) + field + " must point somewhere new. Grab the node it should " +
+                                     "point to now.";
+                            break;
+                        case Pointer.Head:
+                            prompt = "head must point somewhere new. Grab the node the list should start at now.";
+                            break;
+                        case Pointer.Tail:
+                            prompt = "tail must point somewhere new. Grab the node the list should end at now.";
+                            break;
+                        default:
+                            return false;
+                    }
+
+                    task = HandTask.Pick(step.B, prompt, step.Pointer == Pointer.Next || step.Pointer == Pointer.Prev ? step.A : 0);
+                    return true;
+                }
+
+                case OpKind.Remove:
+                    task = HandTask.Move(step.A, OutTarget, "Nothing refers to this node any more. Drag it to the bin " +
+                                                            "to free it.");
+                    return true;
+
+                case OpKind.Visit:
+                case OpKind.Found:
+                    if (!_walking) return false;
+                    task = HandTask.Pick(step.A, "search(40) walks from head, following next. Grab the node it " +
+                                                 "looks at next.");
+                    return true;
+            }
+
+            return false;
+        }
+
+        string ValueText(int id)
+        {
+            NodeView view = ElementOf(id);
+            return view != null && view.Value != int.MinValue ? view.Value.ToString() : "This node";
         }
 
         // ---------------------------------------------------------------- view

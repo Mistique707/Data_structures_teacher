@@ -111,6 +111,37 @@ namespace Pivot.Stations
             Pop();
         }
 
+        // ------------------------------------------------------------- by hand
+
+        protected override bool AsTask(OpStep step, out HandTask task)
+        {
+            switch (step.Kind)
+            {
+                case OpKind.Create:
+                    task = HandTask.Move(step.A, step.B, "push(" + step.Value + "): a stack adds on top. Drag the new " +
+                                                         "item from the tray to the slot it goes in.");
+                    return true;
+                case OpKind.Remove:
+                    task = HandTask.Move(step.A, OutTarget, "A stack only takes from the top. Drag the item that " +
+                                                            "comes off to the bin.");
+                    return true;
+            }
+
+            task = default(HandTask);
+            return false;
+        }
+
+        protected override int Target(Vector3 local)
+        {
+            for (int i = 0; i < _cells.Length; i++)
+            {
+                Vector3 at = Slot(i);
+                if (Mathf.Abs(at.x - local.x) < 0.25f && Mathf.Abs(at.y - local.y) < _spacing * 0.5f) return i;
+            }
+
+            return NoTarget;
+        }
+
         // ---------------------------------------------------------------- view
 
         protected override void Build()

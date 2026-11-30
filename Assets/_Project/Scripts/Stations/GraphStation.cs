@@ -57,6 +57,7 @@ namespace Pivot.Stations
         GraphModel _model;
         ArrowView[] _into;
         bool _colourVisits;
+        string _visitRule;
 
         public GraphModel Model
         {
@@ -112,7 +113,8 @@ namespace Pivot.Stations
         {
             Run("Breadth-first search from A", () =>
             {
-                Clean("queue (front on the left)", true);
+                Clean("queue (front on the left)", "Breadth-first search visits whatever is at the front of the " +
+                                                    "queue. Grab the node it visits next.");
                 _model.BreadthFirst(A, Steps);
             });
         }
@@ -121,7 +123,9 @@ namespace Pivot.Stations
         {
             Run("Depth-first search from A", () =>
             {
-                Clean("call stack (top on the right)", true);
+                Clean("call stack (top on the right)", "Depth-first search goes deeper along an unvisited " +
+                                                        "neighbour if it can, and backs up the call stack if not. " +
+                                                        "Grab the node it goes to next.");
                 _model.DepthFirst(A, Steps);
             });
         }
@@ -130,7 +134,8 @@ namespace Pivot.Stations
         {
             Run("Shortest path from A to F", () =>
             {
-                Clean("priority queue (node:cost)", true);
+                Clean("priority queue (node:cost)", "Dijkstra settles the unsettled node with the lowest cost " +
+                                                     "so far. Grab it.");
                 for (int node = 1; node <= _model.Count; node++) _costs[node - 1].text = "?";
                 _model.ShortestPath(A, F, Steps);
             });
@@ -140,7 +145,7 @@ namespace Pivot.Stations
         {
             Run("Adjacency list", () =>
             {
-                Clean(string.Empty, false);
+                Clean(string.Empty, null);
                 _model.AdjacencyList(Steps);
             });
         }
@@ -160,7 +165,7 @@ namespace Pivot.Stations
             GraphModel.Edge e = Edges[edge];
             Run("Edge " + GraphModel.Name(e.A) + "–" + GraphModel.Name(e.B), () =>
             {
-                Clean(string.Empty, false);
+                Clean(string.Empty, null);
                 _model.Toggle(edge, Steps);
             });
         }
@@ -169,7 +174,7 @@ namespace Pivot.Stations
         {
             Run("Start again", () =>
             {
-                Clean(string.Empty, false);
+                Clean(string.Empty, null);
                 _model.PutAllEdgesBack();
                 Steps.Add(OpStep.Note("Every edge is back, and nothing is visited."));
                 Steps.Add(OpStep.Settle());
@@ -183,12 +188,23 @@ namespace Pivot.Stations
             ShortestPathAToF();
         }
 
+        // ------------------------------------------------------------- by hand
+
+        protected override bool AsTask(OpStep step, out HandTask task)
+        {
+            task = default(HandTask);
+            if (step.Kind != OpKind.Visit || _visitRule == null) return false;
+            task = HandTask.Pick(step.A, _visitRule);
+            return true;
+        }
+
         // ---------------------------------------------------------------- view
 
         /// <summary>Wipes the last search's marks, as a new operation starts.</summary>
-        void Clean(string waiting, bool colourVisits)
+        void Clean(string waiting, string visitRule)
         {
-            _colourVisits = colourVisits;
+            _visitRule = visitRule;
+            _colourVisits = visitRule != null;
             Color plain = Plain;
             for (int node = 1; node <= _nodes.Length; node++)
             {
