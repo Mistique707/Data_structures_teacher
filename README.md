@@ -3,6 +3,8 @@
 Data structures you can pick up, move, and watch work. Pivot is a lab you walk around,
 on a desktop or in a headset, with one station per structure. Every operation is played
 back one step at a time, and a board beside the station says what each step did and why.
+Or switch to **by hand**, and do each step yourself: the board says what has to happen
+next, and you grab, drag and drop it.
 
 - **Binary search tree.** Pick values up from the bin and drop them into the tree, grab
   nodes to rotate or delete them, and walk the tree in order.
@@ -28,6 +30,41 @@ back one step at a time, and a board beside the station says what each step did 
   search and binary search, on an array of eight drawn as a bar chart. A slot turns
   green when its item is in its final place, merge sort brings out its temporary array,
   and binary search shows low, mid and high and greys out the half it has ruled out.
+- **Tree traversals.** Preorder, inorder, postorder and level order on one binary tree.
+  The visit order is written out underneath, next to the call stack (or, for level
+  order, the queue) the walk is holding on to.
+- **Hash table with linear probing.** Open addressing: insert, search and delete in one
+  array of ten slots. Keys that share a home probe along to the next free slot, wrapping
+  at the end, and a delete leaves a tombstone that searches step past and inserts reuse.
+
+## Watch, or do it by hand
+
+The **mode** button on every board, and on the title screen, switches the whole lab
+between two ways of running an operation:
+
+- **Watch.** The operation plays by itself, step by step, with the board narrating.
+- **By hand.** The station still works out the right answer, but every step a hand could
+  do waits for you. The board says what has to happen, as the rule rather than the
+  answer, and you do it:
+  - **Put a new item in place**: it appears on the *new item* tray, and you drag it to
+    the slot it belongs in (push onto the top, enqueue at the rear, insert at the end of
+    the heap, hash an entry into its bucket, probe along to a free slot).
+  - **Take an item out**: drag it to the *bin* (pop, dequeue, extractMin, an unlinked
+    node, a removed entry).
+  - **Swap two items**: drag one onto the other (every sort's swaps, the heap's sift up
+    and sift down).
+  - **Choose the next one**: grab the node the algorithm deals with next (BFS, DFS and
+    Dijkstra's visits, a traversal's order, where a linked-list reference should now
+    point, the next slot a search checks).
+
+  A wrong move goes back where it came from and the board says why; from the second
+  miss on it shows the answer and lights the item. The **step** button (or Enter) does
+  the waiting move for you. When the operation ends the board says how many steps you
+  did yourself and how many misses you made.
+
+On a desktop, hold the left mouse button on an item, turn to point at where it goes,
+and let go: the item slides along the station under the pointer. In a headset, squeeze
+the grip on it, point, and let go.
 
 ## Running it
 
@@ -36,7 +73,8 @@ Open the project in **Unity 6000.5.4f1** (URP, XR Interaction Toolkit 3, Input S
 
 A session starts at the title screen. Its buttons take you to a station, and the
 **next station** button on every board (or **N**) walks the lab in order: tree, linked
-list, hash map, heap, graph, sorting, queue, stack, then back to the title.
+list, hash map, heap, graph, linear probing, tree traversals, sorting, queue, stack,
+then back to the title.
 
 The rig is chosen at startup: a headset if an XR loader is running, otherwise the
 desktop rig. `Assets/_Project/Settings/StartupConfig.asset` can force either.
@@ -50,7 +88,7 @@ On a desktop the mouse steers the view and the centre of the screen is the point
 | Press a board button | Left mouse button |
 | Move / run | W A S D / Left Shift |
 | Up / down | Space / Left Ctrl |
-| Grab / release a value or node | Left mouse button |
+| Grab / release a value or node, or a station item by hand | Left mouse button |
 | Push or pull a held node | Scroll |
 | Rotate a held node | Q / E |
 | Frame the tree | F |
@@ -78,6 +116,7 @@ starter rig.
 - Press **Enter** (or the board's **step** button) while an operation is playing to
   hold it and show one beat per press. Timed playback returns when it finishes.
 - The **speed** button cycles normal, half, quarter and double speed for the session.
+- The **mode** button switches between watching and doing it by hand (see above).
 
 ## Tests
 
@@ -95,13 +134,17 @@ Unity Hub must be running for the licence, and the project must not be open in t
 Editor at the same time.
 
 - **EditMode** covers the models (the tree, rotations, layout, the stack, queue, linked
-  list, hash map, heap, the five sorts, both searches and the graph searches), and checks
+  list, hash map, heap, the five sorts, both searches, the graph searches, the four tree
+  walks and linear probing), and checks
   the saved scene and prefabs as files. For each sort, the moves it narrates are replayed
   and must end where the sort ends.
 - **PlayMode** drives the lab through the real input devices: the mouse clicking board
   buttons, the keyboard's keys, and grabs in the tree. It also checks things like the
   doubly linked delete re-pointing both neighbours before the node disappears, and
-  Dijkstra painting A, C, G, E, F as the cheapest way to F.
+  Dijkstra painting A, C, G, E, F as the cheapest way to F. By hand, it drags items with
+  the real mouse (a push dropped in the wrong slot and then the right one, a key probed
+  past a taken slot, a bubble-sort swap), picks BFS's nodes in order, and has the step
+  button do moves for you.
 
 ## Layout
 
@@ -119,8 +162,9 @@ change before a store build.
 
 ## Known limits
 
-- The headset path has not been run on a device in this round of work. The boards use
-  the same ray interaction as the desktop, but nothing here has been checked in VR.
+- The headset path has not been run on a device in this round of work. The boards and
+  by-hand mode use the same XR interactables as the desktop, but nothing here has been
+  checked in VR.
 - Frame time has not been measured on a Quest. Distant board text and buttons are culled
   past 7.5 metres to keep draw calls down, but the budget is unverified on hardware.
 - The tree's on-screen hint panel is desktop only. A headset reads the same text on the
