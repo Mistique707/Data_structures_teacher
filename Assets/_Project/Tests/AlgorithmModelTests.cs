@@ -295,6 +295,88 @@ namespace Pivot.Tests
             return path;
         }
 
+        // -------------------------------------------------------------- traversals
+
+        static string Values(IReadOnlyList<int> ids)
+        {
+            List<string> values = new List<string>();
+            for (int i = 0; i < ids.Count; i++) values.Add(TraversalModel.ValueAt(TraversalModel.SlotOf(ids[i])).ToString());
+            return string.Join(" ", values);
+        }
+
+        [Test]
+        public void TheFourWalksVisitInTheirTextbookOrders()
+        {
+            TraversalModel tree = new TraversalModel();
+            tree.Preorder(_steps);
+            Assert.AreEqual("50 30 20 10 40 70 60 65 80", Values(tree.Order), "preorder");
+            tree.Inorder(null);
+            Assert.AreEqual("10 20 30 40 50 60 65 70 80", Values(tree.Order), "inorder of a search tree is sorted");
+            tree.Postorder(null);
+            Assert.AreEqual("10 20 40 30 65 60 80 70 50", Values(tree.Order), "postorder");
+            tree.LevelOrder(null);
+            Assert.AreEqual("50 30 70 20 40 60 80 10 65", Values(tree.Order), "level order");
+        }
+
+        [Test]
+        public void EveryWalkNarratesOneVisitPerNodeAndEndsWithNothingWaiting()
+        {
+            TraversalModel tree = new TraversalModel();
+            System.Action<List<OpStep>>[] walks = { tree.Preorder, tree.Inorder, tree.Postorder, tree.LevelOrder };
+            foreach (System.Action<List<OpStep>> walk in walks)
+            {
+                _steps.Clear();
+                walk(_steps);
+                int visits = 0;
+                string waiting = null;
+                foreach (OpStep step in _steps)
+                {
+                    if (step.Kind == OpKind.Visit) visits++;
+                    if (step.Kind == OpKind.Frontier) waiting = step.Key;
+                }
+
+                Assert.AreEqual(TraversalModel.Count, visits, "Each node is visited exactly once.");
+                Assert.AreEqual(string.Empty, waiting, "Nothing should be left waiting at the end.");
+            }
+        }
+
+        // ---------------------------------------------------------------- probing
+
+        [Test]
+        public void LinearProbingStepsPastTakenSlotsAndWrapsRound()
+        {
+            ProbingModel table = new ProbingModel(10, new[] { 9, 15 });
+            Assert.IsTrue(table.Insert(22, _steps));
+            Assert.AreEqual(2, table.SlotOf(22), "22 goes home to slot 2.");
+            Assert.IsTrue(table.Insert(42, null));
+            Assert.AreEqual(3, table.SlotOf(42), "42's home, 2, is taken: one step on.");
+            Assert.IsTrue(table.Insert(32, null));
+            Assert.AreEqual(4, table.SlotOf(32), "32 probes 2 and 3 before 4.");
+            Assert.IsTrue(table.Insert(19, null));
+            Assert.AreEqual(0, table.SlotOf(19), "19's home, 9, is taken: it wraps round to 0.");
+            Assert.IsFalse(table.Insert(22, null), "A key already there is not added twice.");
+        }
+
+        [Test]
+        public void ATombstoneKeepsSearchesGoingAndIsReused()
+        {
+            ProbingModel table = new ProbingModel(10, new[] { 22, 42, 32 });
+            Assert.IsTrue(table.Delete(42, null));
+            Assert.IsTrue(table.IsTombstone(3), "Deleting leaves a tombstone.");
+
+            _steps.Clear();
+            Assert.AreEqual(4, table.Search(32, _steps), "32 is still found, past the tombstone.");
+            Assert.AreEqual(OpKind.Found, _steps[_steps.Count - 2].Kind);
+
+            _steps.Clear();
+            Assert.AreEqual(-1, table.Search(52, _steps), "52 is not there: the search stops at empty slot 5.");
+            Assert.AreEqual(OpKind.Fail, _steps[_steps.Count - 1].Kind);
+
+            Assert.IsTrue(table.Insert(62, null));
+            Assert.AreEqual(3, table.SlotOf(62), "An insert reuses the first tombstone on its way.");
+            Assert.AreEqual(0, table.Tombstones);
+        }
+
         [Test]
         public void TheAdjacencyListNamesEveryEdgeTwice()
         {
