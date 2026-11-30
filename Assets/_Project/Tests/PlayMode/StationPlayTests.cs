@@ -37,6 +37,7 @@ namespace Pivot.PlayTests
 
         public override void TearDown()
         {
+            Station.SetByHand(false);
             if (_speed > 0f) TweenRunner.SpeedMultiplier = _speed;
             base.TearDown();
         }
@@ -491,6 +492,235 @@ namespace Pivot.PlayTests
             yield return Click(FindButton(graph, "shortest path A to F"));
             yield return Settled(graph, 40f);
             Assert.AreEqual("10", graph.CostOf(6), "Without C–G the cheapest way to F costs 10.");
+        }
+
+        // ---------------------------------------------------------------- by hand
+
+        /// <summary>Stands at a station's stop, where its whole stage is in view.</summary>
+        static void StandAt(Station station)
+        {
+            Transform stop = station.transform;
+            Locomotion().StandAt(stop.Find("Stand").position, stop.Find("Focus").position);
+        }
+
+        /// <summary>Takes an element with the real mouse, carries it to a point, and lets go.</summary>
+        IEnumerator Drag(Station station, NodeView item, Vector3 to)
+        {
+            DesktopLocomotion rig = Locomotion();
+            StandAt(station);
+            yield return null;
+            LookAt(rig, item.transform.position);
+            yield return Seconds(0.1f);
+
+            int mistakes = station.Mistakes;
+            yield return PressAction(_mouse.leftButton, PivotActions.Instance.Grab, "grab " + item.Value);
+            yield return Until(() => station.Carrying || station.Mistakes > mistakes, 1f,
+                () => "Pressing on " + item.Value + " did not take it.");
+
+            LookAt(rig, to);
+            yield return Seconds(0.2f);
+            yield return ReleaseAction(_mouse.leftButton, PivotActions.Instance.Grab, "drop " + item.Value);
+            yield return Seconds(0.15f);
+        }
+
+        /// <summary>Grabs an element with the real mouse and lets go: a pick.</summary>
+        IEnumerator Pick(Station station, NodeView item)
+        {
+            DesktopLocomotion rig = Locomotion();
+            StandAt(station);
+            yield return null;
+            LookAt(rig, item.transform.position);
+            yield return Seconds(0.05f);
+
+            int handled = station.Handled;
+            int mistakes = station.Mistakes;
+            yield return PressAction(_mouse.leftButton, PivotActions.Instance.Grab, "pick " + item.name);
+            yield return Until(() => station.Handled > handled || station.Mistakes > mistakes, 1f,
+                () => "Picking did not register.");
+            yield return ReleaseAction(_mouse.leftButton, PivotActions.Instance.Grab, "let go");
+        }
+
+        [UnityTest]
+        public IEnumerator TheTitleModeButtonSwitchesEveryBoard()
+        {
+            yield return Open();
+            TitleScreen title = Object.FindAnyObjectByType<TitleScreen>();
+            StackStation stack = Object.FindAnyObjectByType<StackStation>();
+
+            yield return Click(FindButton(title, "mode"));
+            Assert.IsTrue(Station.ByHand, "The title's mode button did not switch to by hand.");
+            Assert.IsNotNull(FindButton(stack, "mode: by hand"), "The stack's board does not show the new mode.");
+
+            yield return Click(FindButton(stack, "mode"));
+            Assert.IsFalse(Station.ByHand, "The board's mode button did not switch back to watching.");
+        }
+
+        /// <summary>
+        /// By hand, push waits with the new item on the tray. Dropping it in the wrong slot
+        /// sends it back and counts a miss; dropping it on top pushes it.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator PushByHandWaitsForTheItemToBeDroppedOnTop()
+        {
+            yield return Open();
+            Station.SetByHand(true);
+            StackStation stack = Object.FindAnyObjectByType<StackStation>();
+
+            yield return Click(FindButton(stack, "push"));
+            yield return Until(() => stack.AwaitingHand, 10f, () => "push never waited for a hand.");
+            Assert.AreEqual(HandKind.Move, stack.Task.Kind);
+            Assert.AreEqual(3, stack.Task.Target, "Three items in: the new one goes in slot 3.");
+            StringAssert.Contains("Your turn", stack.Board.Headline, "The board does not say what to do.");
+
+            NodeView item = stack.ElementOf(stack.Task.Element);
+            Assert.IsNotNull(item, "The new item is not on the tray.");
+            Transform cells = stack.transform.Find("Stage");
+
+            yield return Drag(stack, item, cells.Find("Cell 5").position);
+            Assert.AreEqual(1, stack.Misses, "A drop in the wrong slot should count as a miss.");
+            Assert.IsTrue(stack.AwaitingHand, "A wrong drop should not do the step.");
+
+            yield return Drag(stack, item, cells.Find("Cell 3").position);
+            yield return Settled(stack, 10f);
+            Assert.AreEqual(4, stack.Model.Count, "Dropping it on top did not push it.");
+            Assert.AreEqual(1, stack.Handled, "The push was not counted as done by hand.");
+            StringAssert.Contains("1 of 1 step by hand, 1 miss", stack.Board.Headline, "The summary is wrong.");
+        }
+
+        /// <summary>By hand, BFS waits for each node to be grabbed in the order it visits them.</summary>
+        [UnityTest]
+        public IEnumerator BreadthFirstByHandIsPickedNodeByNode()
+        {
+            yield return Open();
+            Station.SetByHand(true);
+            GraphStation graph = Object.FindAnyObjectByType<GraphStation>();
+
+            yield return Click(FindButton(graph, "BFS from A"));
+            yield return Until(() => graph.AwaitingHand, 10f, () => "BFS never waited for a hand.");
+            Assert.AreEqual(HandKind.Pick, graph.Task.Kind);
+
+            yield return Pick(graph, graph.ElementOf(4));
+            Assert.AreEqual(1, graph.Mistakes, "Grabbing D first should be wrong: BFS starts at A.");
+
+            int picks = 0;
+            while (graph.Busy && picks < 12)
+            {
+                yield return Until(() => graph.AwaitingHand || !graph.Busy, 15f, () => "BFS stalled.");
+                if (!graph.AwaitingHand) break;
+                yield return Pick(graph, graph.ElementOf(graph.Task.Element));
+                picks++;
+            }
+
+            yield return Settled(graph, 15f);
+            Assert.AreEqual(7, graph.Handled, "Every visit should have been picked by hand.");
+            Assert.AreEqual(7, graph.Model.Order.Count);
+        }
+
+        /// <summary>The step button does the waiting move instead, and the operation carries on.</summary>
+        [UnityTest]
+        public IEnumerator TheStepButtonDoesTheMoveForYou()
+        {
+            yield return Open();
+            Station.SetByHand(true);
+            HeapStation heap = Object.FindAnyObjectByType<HeapStation>();
+
+            yield return Click(FindButton(heap, "insert"));
+            int helped = 0;
+            while (heap.Busy && helped < 10)
+            {
+                yield return Until(() => heap.AwaitingHand || !heap.Busy, 15f, () => "insert stalled.");
+                if (!heap.AwaitingHand) break;
+                yield return Click(FindButton(heap, "step"));
+                helped++;
+            }
+
+            yield return Settled(heap, 15f);
+            Assert.Greater(helped, 0, "insert should have waited at least once.");
+            Assert.AreEqual(7, heap.Model.Count);
+            Assert.IsTrue(heap.Model.IsHeap(), "Steps done for you broke heap order.");
+            StringAssert.Contains("0 of", heap.Board.Headline, "The summary should say none were by hand.");
+        }
+
+        /// <summary>
+        /// By hand, bubble sort's first swap is made by dragging 12 onto 38; switching back to
+        /// watching lets the rest play out.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ASwapByHandThenWatchTheRest()
+        {
+            yield return Open();
+            Station.SetByHand(true);
+            SortingStation sorting = Object.FindAnyObjectByType<SortingStation>();
+
+            yield return Click(FindButton(sorting, "bubble sort"));
+            yield return Until(() => sorting.AwaitingHand, 10f, () => "bubble sort never waited for a hand.");
+            NodeView twelve = sorting.ElementOf(sorting.Task.Other);
+            Assert.AreEqual(12, twelve.Value, "The first swap is 38 and 12.");
+
+            yield return Drag(sorting, twelve, sorting.Cell(0).transform.position);
+            yield return Until(() => sorting.Handled == 1, 2f, () => "Dragging 12 onto 38's slot did not swap them.");
+
+            Station.SetByHand(false);
+            yield return Settled(sorting, 60f);
+            Assert.IsTrue(sorting.Model.IsSorted(), "The rest of the sort did not play out.");
+        }
+
+        [UnityTest]
+        public IEnumerator InorderWritesTheTreeOutSorted()
+        {
+            yield return Open();
+            TraversalStation walk = Object.FindAnyObjectByType<TraversalStation>();
+
+            yield return Click(FindButton(walk, "inorder"));
+            yield return Settled(walk, 40f);
+            string[] sorted = { "10", "20", "30", "40", "50", "60", "65", "70", "80" };
+            for (int i = 0; i < sorted.Length; i++)
+            {
+                Assert.AreEqual(sorted[i], walk.Output(i).Value, "Visit " + i + " of inorder is wrong.");
+            }
+        }
+
+        /// <summary>The probing demo: 42 and 32 probe past 22, 42 leaves a tombstone, 19 wraps to slot 0.</summary>
+        [UnityTest]
+        public IEnumerator TheProbingDemoLeavesATombstoneAndWraps()
+        {
+            yield return Open();
+            ProbingStation probing = Object.FindAnyObjectByType<ProbingStation>();
+
+            yield return Click(FindButton(probing, "Demo"));
+            yield return Settled(probing, 90f);
+            Assert.AreEqual(2, probing.Model.SlotOf(22));
+            Assert.AreEqual(4, probing.Model.SlotOf(32), "32 should sit past 22 and the tombstone.");
+            Assert.AreEqual(0, probing.Model.SlotOf(19), "19 should have wrapped round to slot 0.");
+            Assert.AreEqual("deleted", probing.Cell(3).Value, "42's slot should show a tombstone.");
+
+            NodeView nineteen = probing.ElementOf(probing.Model.IdAt(0));
+            Assert.Less(Vector3.Distance(probing.Slot(0), nineteen.BasePosition), 1e-3f, "19 is not drawn in slot 0.");
+        }
+
+        /// <summary>By hand, a key dropped in its taken home slot goes back; dropped where probing ends, it goes in.</summary>
+        [UnityTest]
+        public IEnumerator ProbingByHandMeansFindingTheFreeSlot()
+        {
+            yield return Open();
+            Station.SetByHand(true);
+            ProbingStation probing = Object.FindAnyObjectByType<ProbingStation>();
+            Transform stage = probing.transform.Find("Stage");
+
+            yield return Click(FindButton(probing, "insert 22"));
+            yield return Until(() => probing.AwaitingHand, 10f, () => "insert 22 never waited.");
+            yield return Drag(probing, probing.ElementOf(probing.Task.Element), stage.Find("Cell 2").position);
+            yield return Settled(probing, 10f);
+
+            yield return Click(FindButton(probing, "insert 42"));
+            yield return Until(() => probing.AwaitingHand, 10f, () => "insert 42 never waited.");
+            NodeView key = probing.ElementOf(probing.Task.Element);
+            yield return Drag(probing, key, stage.Find("Cell 2").position);
+            Assert.AreEqual(1, probing.Misses, "Slot 2 is taken by 22: dropping 42 there is wrong.");
+
+            yield return Drag(probing, key, stage.Find("Cell 3").position);
+            yield return Settled(probing, 10f);
+            Assert.AreEqual(3, probing.Model.SlotOf(42), "42 should be in slot 3.");
         }
 
         [UnityTest]
