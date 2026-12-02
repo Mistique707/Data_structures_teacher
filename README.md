@@ -71,8 +71,11 @@ the grip on it, point, and let go.
 Open the project in **Unity 6000.5.4f1** (URP, XR Interaction Toolkit 3, Input System).
 `Assets/_Project/Scenes/01_TreeLab.unity` opens on load. Press Play.
 
-A session starts at the title screen. Its buttons take you to a station, and the
-**next station** button on every board (or **N**) walks the lab in order: tree, linked
+A session starts at the title, a menu with four pages: **Home** has a card for each
+structure and the mode switch, **Controls** lists every control for the keyboard and
+mouse or for VR controllers, **Settings** holds the mode, the animation speed and the
+sound, and **About** says what Pivot is. A card takes you to its station, and the
+**Next station** button on every board (or **N**) walks the lab in order: tree, linked
 list, hash map, heap, graph, linear probing, tree traversals, sorting, queue, stack,
 then back to the title.
 
@@ -96,17 +99,41 @@ On a desktop the mouse steers the view and the centre of the screen is the point
 | Undo / redo / start again | Z / Y / R |
 | Empty tree for the order lesson | O |
 | Next station | N |
+| Watch / by hand | M |
+| Back to the title | H |
+| Hide or show the task card | G |
 | Step through an operation | Enter |
 | Release the cursor | Escape |
-| Show the controls | F1 |
+| Show the controls overlay | F1 |
 
 The title screen lists the same controls, read from the input actions asset, so a
 rebind shows there too.
 
-In a headset, point a controller at a board button and squeeze the grip; the same grip
-grabs values and nodes. The left stick moves, and the right stick turns, or teleports
-when pushed forward and released over the floor. The rig is the XR Interaction Toolkit's
-starter rig.
+A card in the bottom-right corner of the screen follows you round the lab: the station
+you are nearest, what to do there now (in amber when it is your turn), how far through
+the running operation is, and the shortcut keys.
+
+### In a headset
+
+Your controllers are drawn as hands, which close as you squeeze: the trigger curls the
+index finger and the grip the rest. Point either hand's ray at a button or an item and
+squeeze the grip to press or take hold of it. Turn your **left palm towards you** for the
+hand menu: the station you are at, what to do now, how far through the operation is,
+and Step, Mode, Next and Title buttons, pressed with the right hand.
+
+| Button | Does |
+|---|---|
+| Grip (either hand) | Press a button; grab, drag and drop an item |
+| Left stick | Move |
+| Right stick | Turn; push forward and release over the floor to teleport |
+| A (right) | Step: the next beat, or do the waiting move for me |
+| B (right) | Next station |
+| X (left) | Watch / by hand |
+| Y (left) | Pin the hand menu open |
+| Menu (left) | Back to the title |
+
+The rig is the XR Interaction Toolkit's starter rig, with its controller models swapped
+for the hands.
 
 ## Presenting an operation
 
@@ -162,9 +189,11 @@ change before a store build.
 
 ## Known limits
 
-- The headset path has not been run on a device in this round of work. The boards and
-  by-hand mode use the same XR interactables as the desktop, but nothing here has been
-  checked in VR.
+- The headset path has not been run on a device. The boards, pages and by-hand mode use
+  the same XR interactables as the desktop, and the tests pose the headset rig by hand to
+  check the hand menu shows and hides, but no headset has worn it. Where the hands sit
+  on the controllers, and which way counts as the left palm facing you, are best guesses
+  until then.
 - Frame time has not been measured on a Quest. Distant board text and buttons are culled
   past 7.5 metres to keep draw calls down, but the budget is unverified on hardware.
 - The tree's on-screen hint panel is desktop only. A headset reads the same text on the
