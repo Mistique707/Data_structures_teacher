@@ -26,12 +26,38 @@ namespace Pivot.Stations
         void Update()
         {
             PivotActions actions = PivotActions.Instance;
-            if (actions != null && actions.NextStation != null && actions.NextStation.WasPressedThisFrame()) Next();
+            if (actions == null) return;
+            if (actions.NextStation != null && actions.NextStation.WasPressedThisFrame()) Next();
+            if (actions.ToggleMode != null && actions.ToggleMode.WasPressedThisFrame()) Station.SetByHand(!Station.ByHand);
+            if (actions.Title != null && actions.Title.WasPressedThisFrame()) Home();
         }
 
         public void Next()
         {
             if (_stands.Length > 0) Go((Nearest() + 1) % _stands.Length);
+        }
+
+        /// <summary>Back to the last stop, which is the title.</summary>
+        public void Home()
+        {
+            if (_stands.Length > 0) Go(_stands.Length - 1);
+        }
+
+        /// <summary>The station at a stop, or null for a stop that has none (the tree, the title).</summary>
+        public Station StationAt(int index)
+        {
+            if (index < 0 || index >= _stands.Length || _stands[index] == null) return null;
+            Transform stop = _stands[index].parent;
+            return stop != null ? stop.GetComponent<Station>() : null;
+        }
+
+        /// <summary>The name shown for a stop.</summary>
+        public string NameAt(int index)
+        {
+            Station station = StationAt(index);
+            if (station != null) return station.Title;
+            if (index == _stands.Length - 1) return "Title";
+            return index == 0 ? "Binary search tree" : "";
         }
 
         public void Go(int index)

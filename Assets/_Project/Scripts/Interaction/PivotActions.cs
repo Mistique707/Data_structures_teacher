@@ -60,6 +60,15 @@ namespace Pivot.Interaction
         public InputAction Reset { get; private set; }
         public InputAction OrderLesson { get; private set; }
         public InputAction NextStation { get; private set; }
+        public InputAction ToggleMode { get; private set; }
+        public InputAction Title { get; private set; }
+        public InputAction Guide { get; private set; }
+
+        /// <summary>The binding group for keyboard and mouse.</summary>
+        public const string DesktopGroup = "Desktop";
+
+        /// <summary>The binding group for a headset's controllers.</summary>
+        public const string XRGroup = "XR";
 
         void Awake()
         {
@@ -119,6 +128,9 @@ namespace Pivot.Interaction
             Reset = Find("Reset");
             OrderLesson = Find("OrderLesson");
             NextStation = Find("NextStation");
+            ToggleMode = Find("ToggleMode");
+            Title = Find("Title");
+            Guide = Find("Guide");
         }
 
         void OnEnable()
@@ -159,12 +171,79 @@ namespace Pivot.Interaction
         /// </summary>
         public static string Describe(InputAction action)
         {
+            return Describe(action, DesktopGroup);
+        }
+
+        /// <summary>What the action is bound to within one binding group, in words; "-" for nothing.</summary>
+        public static string Describe(InputAction action, string group)
+        {
             if (action == null) return "-";
 
-            string display = action.GetBindingDisplayString(
-                InputBinding.DisplayStringOptions.DontUseShortDisplayNames);
+            if (group == XRGroup)
+            {
+                // Controller paths read badly as display strings; say which button on which hand.
+                string named = null;
+                for (int i = 0; i < action.bindings.Count; i++)
+                {
+                    InputBinding binding = action.bindings[i];
+                    if (binding.groups == null || !binding.groups.Contains(XRGroup)) continue;
+                    string name = ControllerButton(binding.effectivePath);
+                    named = named == null ? name : named + " or " + name;
+                }
+
+                return named ?? "-";
+            }
+
+            // A composite (W A S D) carries no group itself; it counts when its parts are in the group.
+            string display = null;
+            for (int i = 0; i < action.bindings.Count; i++)
+            {
+                InputBinding binding = action.bindings[i];
+                if (binding.isPartOfComposite) continue;
+
+                bool inGroup = InGroup(binding, group);
+                if (binding.isComposite)
+                {
+                    for (int j = i + 1; j < action.bindings.Count && action.bindings[j].isPartOfComposite; j++)
+                    {
+                        if (InGroup(action.bindings[j], group)) inGroup = true;
+                    }
+                }
+
+                if (!inGroup) continue;
+                string part = action.GetBindingDisplayString(i, InputBinding.DisplayStringOptions.DontUseShortDisplayNames);
+                if (string.IsNullOrEmpty(part)) continue;
+                display = display == null ? part : display + " | " + part;
+            }
 
             return string.IsNullOrEmpty(display) ? "-" : display;
+        }
+
+        static bool InGroup(InputBinding binding, string group)
+        {
+            if (string.IsNullOrEmpty(binding.groups)) return false;
+            string[] groups = binding.groups.Split(';');
+            for (int i = 0; i < groups.Length; i++)
+            {
+                if (groups[i] == group) return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>A controller binding path as its button: "A (right)", "Menu (left)".</summary>
+        public static string ControllerButton(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return "-";
+            bool left = path.Contains("{LeftHand}");
+            string hand = left ? " (left)" : " (right)";
+            if (path.EndsWith("/primaryButton")) return (left ? "X" : "A") + hand;
+            if (path.EndsWith("/secondaryButton")) return (left ? "Y" : "B") + hand;
+            if (path.EndsWith("/menuButton")) return "Menu" + hand;
+            if (path.EndsWith("/triggerButton") || path.EndsWith("/trigger")) return "Trigger" + hand;
+            if (path.EndsWith("/gripButton") || path.EndsWith("/grip")) return "Grip" + hand;
+            int slash = path.LastIndexOf('/');
+            return (slash >= 0 ? path.Substring(slash + 1) : path) + hand;
         }
     }
 }

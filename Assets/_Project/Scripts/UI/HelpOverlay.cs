@@ -49,9 +49,12 @@ namespace Pivot.UI
             new Row("Start again", "Reset"),
             new Row("Empty tree: order lesson", "OrderLesson"),
             new Row("Next station", "NextStation"),
+            new Row("Watch / by hand", "ToggleMode"),
+            new Row("Back to the title", "Title"),
+            new Row("Task card", "Guide"),
             new Row("Step through an operation", "Step"),
             new Row("Release cursor", "Menu"),
-            new Row("This list", "Help")
+            new Row("Show the controls", "Help")
         };
 
         [SerializeField] bool _visibleAtStart;
