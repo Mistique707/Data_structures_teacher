@@ -96,8 +96,8 @@ namespace Pivot.Stations
         static bool s_byHand;
 
         const string StepHint = "Stepping: press Enter, or the step button, for the next step.";
-        const string MoveHint = "Drag it into place. Stuck? The step button does this move for you.";
-        const string PickHint = "Grab it. Stuck? The step button does this one for you.";
+        const string MoveHint = "Grab the item, point where it goes, and let go.   Stuck? Press Step.";
+        const string PickHint = "Point at the item and grab it.   Stuck? Press Step.";
         static readonly float[] Speeds = { 1f, 0.5f, 0.25f, 2f };
         static readonly string[] SpeedNames = { "normal", "half speed", "quarter speed", "double speed" };
 
@@ -209,6 +209,12 @@ namespace Pivot.Stations
             get { return _playing ? _headline : null; }
         }
 
+        /// <summary>The name of the operation running or about to run, as its board shows it.</summary>
+        protected string OperationName
+        {
+            get { return _headline ?? string.Empty; }
+        }
+
         /// <summary>How far through the operation playing, 0 to 1; 0 when idle.</summary>
         public float Progress
         {
@@ -249,7 +255,7 @@ namespace Pivot.Stations
             if (_board != null)
             {
                 _board.SetTitle(_title);
-                _board.SetHeadline("Press a button to run an operation.", Neutral);
+                ShowIdle("Ready");
             }
 
             Build();
@@ -262,21 +268,52 @@ namespace Pivot.Stations
         {
             ShowMode();
             if (!s_byHand && _awaiting) Complete(true);
-            if (_board != null && !Busy)
-            {
-                _board.SetHeadline(s_byHand
-                    ? "By hand: press an operation, then do each step yourself."
-                    : "Watch: operations play by themselves.", Neutral);
-            }
+            if (!Busy) ShowIdle(s_byHand ? "By hand" : "Watch");
+        }
+
+        /// <summary>The now card while nothing runs: what to press, and what will happen in this mode.</summary>
+        void ShowIdle(string label)
+        {
+            if (_board == null) return;
+            _board.Show(label, "Press an operation below to start.",
+                s_byHand
+                    ? "By hand mode: the board will tell you each move, and you make it."
+                    : "Watch mode: it plays step by step. Press Step to pause on each one.",
+                Neutral, false);
+        }
+
+        /// <summary>
+        /// Picks out a key word in a hand task's text, such as the item to drag or where it
+        /// goes, so a beginner's eye lands on it first.
+        /// </summary>
+        public static string Key(string text)
+        {
+            return "<color=#FFD166><b>" + text + "</b></color>";
+        }
+
+        /// <summary>The same for a number.</summary>
+        public static string Key(int value)
+        {
+            return Key(value.ToString());
         }
 
         void ShowMode()
         {
             if (_modeButton != null) _modeButton.SetLabel(ModeLabel);
             if (_board != null) _board.SetMode(s_byHand);
-            if (_tray != null && _tray.gameObject.activeSelf != s_byHand) _tray.gameObject.SetActive(s_byHand);
-            if (_out != null && _out.gameObject.activeSelf != s_byHand) _out.gameObject.SetActive(s_byHand);
+            ShowDishes();
             foreach (KeyValuePair<int, NodeView> pair in Elements) Grabbable(pair.Value);
+        }
+
+        /// <summary>
+        /// The tray and the bin show only while this station runs an operation by hand, so a
+        /// neighbouring station's drop zones never sit beside this one's and confuse which is which.
+        /// </summary>
+        void ShowDishes()
+        {
+            bool show = s_byHand && (_playing || _waiting.Count > 0);
+            if (_tray != null && _tray.gameObject.activeSelf != show) _tray.gameObject.SetActive(show);
+            if (_out != null && _out.gameObject.activeSelf != show) _out.gameObject.SetActive(show);
         }
 
         void Grabbable(NodeView view)
@@ -302,7 +339,7 @@ namespace Pivot.Stations
                 if (_board != null)
                 {
                     _board.ClearLog();
-                    _board.SetHeadline(headline, Neutral);
+                    _board.Show("Now", headline, null, Neutral, false);
                 }
 
                 Steps.Clear();
@@ -314,6 +351,7 @@ namespace Pivot.Stations
                 _beat = 0;
                 _beatLeft = 0f;
                 _playing = true;
+                ShowDishes();
             };
 
             if (Busy) _waiting.Enqueue(run);
@@ -355,7 +393,7 @@ namespace Pivot.Stations
             }
 
             TweenRunner.SpeedMultiplier = Speeds[next];
-            if (_board != null && !Busy) _board.SetHeadline("Animation speed: " + SpeedNames[next] + ".", Neutral);
+            if (_board != null && !Busy) _board.Show("Speed", "Animations now play at " + SpeedNames[next] + ".", null, Neutral, false);
         }
 
         void LateUpdate()
@@ -423,6 +461,7 @@ namespace Pivot.Stations
                 if (_waiting.Count == 0) _stepping = false;
                 ShowReadout();
                 Summarise();
+                ShowDishes();
                 if (_board != null) _board.SetProgress(0f, false);
 
                 if (_waiting.Count > 0)
@@ -455,7 +494,11 @@ namespace Pivot.Stations
             // Beats with nothing to read go quickly: settling, and clearing away before a rebuild.
             _beatLeft = step.Kind == OpKind.Settle ? Beat * 0.6f : step.Caption == null ? Beat * 0.25f : Beat;
 
-            if (step.Caption != null && _board != null) _board.Append(step.Caption);
+            if (step.Caption != null && _board != null)
+            {
+                _board.Append(step.Caption);
+                _board.SetWhy(step.Caption);
+            }
 
             switch (step.Kind)
             {
@@ -474,7 +517,7 @@ namespace Pivot.Stations
                     Highlighted(step);
                     break;
                 case OpKind.Fail:
-                    if (_board != null) _board.SetHeadline(step.Caption, _theme != null ? _theme.InvalidDrop : Color.red);
+                    if (_board != null) _board.Show("Can't do that", step.Caption, null, _theme != null ? _theme.InvalidDrop : Color.red, false);
                     AudioService.Fire(Sfx.Error);
                     break;
                 case OpKind.Settle:
@@ -497,7 +540,8 @@ namespace Pivot.Stations
             string text = _headline + " done: " + _doneByHand + " of " + steps + (steps == 1 ? " step" : " steps") +
                           " by hand, " + _missesThisRun + (_missesThisRun == 1 ? " miss." : " misses.");
             bool clean = _doneForThem == 0 && _missesThisRun == 0;
-            _board.SetHeadline(text, clean && _theme != null ? _theme.ValidDrop : Neutral);
+            _board.Show("Finished", text, clean ? "Every step right first time. Well done!" : "Press it again to practise.",
+                clean && _theme != null ? _theme.ValidDrop : Neutral, false);
             _doneByHand = 0;
             _doneForThem = 0;
             _missesThisRun = 0;
@@ -513,10 +557,15 @@ namespace Pivot.Stations
 
             Prepare(step, task);
             if (task.Focus != 0) Light(task.Focus, _theme != null ? _theme.ComparisonPath : Color.yellow);
+            if (task.FocusToo != 0)
+            {
+                _litToo = _lit;
+                Light(task.FocusToo, _theme != null ? _theme.ComparisonPath : Color.yellow);
+            }
 
             if (_board != null)
             {
-                _board.SetHeadline("Your turn: " + task.Prompt, _theme != null ? _theme.Held : Color.yellow);
+                _board.Show("Your turn", task.Action, task.Why, _theme != null ? _theme.Held : Color.yellow, true);
                 _board.SetReadout(task.Kind == HandKind.Pick ? PickHint : MoveHint);
             }
 
@@ -540,8 +589,8 @@ namespace Pivot.Stations
 
             if (_board != null)
             {
-                _board.SetHeadline(forThem ? "Done for you. Watch what it changed." : "Right.",
-                    forThem ? Neutral : _theme != null ? _theme.ValidDrop : Color.green);
+                if (forThem) _board.Show("Done for you", "Here is that move. Watch what it changed.", null, Neutral, false);
+                else _board.Show("Nice!", "That's right.", null, _theme != null ? _theme.ValidDrop : Color.green, false);
                 ShowReadout();
             }
 
@@ -556,10 +605,16 @@ namespace Pivot.Stations
             Mistakes++;
             if (_board != null)
             {
-                string text = _misses < 2 || _taskStep.Caption == null
-                    ? "Not quite. " + reason + " " + _task.Prompt
-                    : "Not quite. The next step is: " + _taskStep.Caption;
-                _board.SetHeadline(text, _theme != null ? _theme.InvalidDrop : Color.red);
+                if (_misses < 2 || _taskStep.Caption == null)
+                {
+                    _board.Show("Not quite", reason + " Try again.", "Remember: " + _task.Action,
+                        _theme != null ? _theme.InvalidDrop : Color.red, true);
+                }
+                else
+                {
+                    _board.Show("Here's a hint", "The glowing item is the one to use.", "The step is: " + _taskStep.Caption,
+                        _theme != null ? _theme.Held : Color.yellow, true);
+                }
             }
 
             // From the second miss on, the element the step is about lights up.
@@ -587,13 +642,13 @@ namespace Pivot.Stations
             if (_task.Kind == HandKind.Pick)
             {
                 if (id == _task.Element) Complete(false);
-                else Wrong("That is not the one.");
+                else Wrong("That's not the one.");
                 return;
             }
 
             if (!_task.Moves(id))
             {
-                Wrong("That one does not move now.");
+                Wrong("That item doesn't move in this step.");
                 return;
             }
 
@@ -654,7 +709,7 @@ namespace Pivot.Stations
             }
 
             MoveTo(view.NodeId, view.BasePosition, false);
-            Wrong(target == NoTarget ? "Drop it right on a place." : "Not there.");
+            Wrong(target == NoTarget ? "Let go right over a slot or the bin." : "That's not where it goes.");
         }
 
         void EndDrag()

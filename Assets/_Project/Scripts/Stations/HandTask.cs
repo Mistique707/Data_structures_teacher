@@ -12,7 +12,8 @@ namespace Pivot.Stations
     /// <summary>
     /// One step of an operation, done by hand instead of shown. The station still runs the
     /// real model, so it knows the right answer; this says what that answer looks like as
-    /// something a hand does, and what to tell the learner beforehand.
+    /// something a hand does, and how to tell a beginner about it: what to do, in one short
+    /// line with the key items picked out, and why, in plain words.
     ///
     /// Targets are numbers each station defines for its own drop places (a slot index, a
     /// bucket), plus <see cref="Station.OutTarget"/> for the bin.
@@ -28,12 +29,19 @@ namespace Pivot.Stations
 
         public readonly int OtherTarget;
 
-        /// <summary>An element lit while the task waits, to show what it is about. 0 for none.</summary>
+        /// <summary>Elements lit while the task waits, to show what it is about. 0 for none.</summary>
         public readonly int Focus;
 
-        public readonly string Prompt;
+        public readonly int FocusToo;
 
-        HandTask(HandKind kind, int element, int target, int other, int otherTarget, int focus, string prompt)
+        /// <summary>What to do, in one short line.</summary>
+        public readonly string Action;
+
+        /// <summary>Why, in plain words: the rule the step follows.</summary>
+        public readonly string Why;
+
+        HandTask(HandKind kind, int element, int target, int other, int otherTarget, int focus, int focusToo, string action,
+            string why)
         {
             Kind = kind;
             Element = element;
@@ -41,23 +49,31 @@ namespace Pivot.Stations
             Other = other;
             OtherTarget = otherTarget;
             Focus = focus;
-            Prompt = prompt;
+            FocusToo = focusToo;
+            Action = action;
+            Why = why;
         }
 
-        public static HandTask Pick(int element, string prompt, int focus = 0)
+        /// <summary>The action and the reason as one line, for anything that shows a single line.</summary>
+        public string Prompt
         {
-            return new HandTask(HandKind.Pick, element, Station.NoTarget, 0, Station.NoTarget, focus, prompt);
+            get { return string.IsNullOrEmpty(Why) ? Action : Action + " " + Why; }
         }
 
-        public static HandTask Move(int element, int target, string prompt, int focus = 0)
+        public static HandTask Pick(int element, string action, string why, int focus = 0)
         {
-            return new HandTask(HandKind.Move, element, target, 0, Station.NoTarget, focus, prompt);
+            return new HandTask(HandKind.Pick, element, Station.NoTarget, 0, Station.NoTarget, focus, 0, action, why);
+        }
+
+        public static HandTask Move(int element, int target, string action, string why, int focus = 0, int focusToo = 0)
+        {
+            return new HandTask(HandKind.Move, element, target, 0, Station.NoTarget, focus, focusToo, action, why);
         }
 
         /// <summary>Two elements trade places: either may be dragged onto the other's.</summary>
-        public static HandTask Swap(int a, int placeOfB, int b, int placeOfA, string prompt)
+        public static HandTask Swap(int a, int placeOfB, int b, int placeOfA, string action, string why)
         {
-            return new HandTask(HandKind.Move, a, placeOfB, b, placeOfA, 0, prompt);
+            return new HandTask(HandKind.Move, a, placeOfB, b, placeOfA, 0, 0, action, why);
         }
 
         /// <summary>Whether this element is one the task lets the hand move.</summary>

@@ -215,6 +215,19 @@ namespace Pivot.Stations
             _quiet = false;
         }
 
+        /// <summary>Why the arrows are changing, in the words of the operation running.</summary>
+        string LinkWhy
+        {
+            get
+            {
+                string name = OperationName;
+                if (name.StartsWith("insert")) return "To insert a node, it is linked into the chain one arrow at a time.";
+                if (name.StartsWith("delete") || name.StartsWith("Demo")) return "To delete a node, the arrows around it must skip over it.";
+                if (name.StartsWith("reverse")) return "Reversing turns every arrow round to point the other way.";
+                return "Each arrow says which node comes next (or, for prev, before).";
+            }
+        }
+
         protected override bool AsTask(OpStep step, out HandTask task)
         {
             task = default(HandTask);
@@ -225,39 +238,40 @@ namespace Pivot.Stations
                 case OpKind.Link:
                 {
                     if (step.B == 0) return false;
-                    string prompt;
+                    string action;
                     switch (step.Pointer)
                     {
                         case Pointer.Next:
                         case Pointer.Prev:
-                            string field = step.Pointer == Pointer.Next ? ".next" : ".prev";
-                            prompt = ValueText(step.A) + field + " must point somewhere new. Grab the node it should " +
-                                     "point to now.";
+                            action = "Point " + Key(ValueText(step.A)) + "'s " + Key(step.Pointer == Pointer.Next ? "next" : "prev") +
+                                     " arrow somewhere new: grab the node it should point to.";
                             break;
                         case Pointer.Head:
-                            prompt = "head must point somewhere new. Grab the node the list should start at now.";
+                            action = "Move " + Key("head") + ": grab the node the list should start at now.";
                             break;
                         case Pointer.Tail:
-                            prompt = "tail must point somewhere new. Grab the node the list should end at now.";
+                            action = "Move " + Key("tail") + ": grab the node the list should end at now.";
                             break;
                         default:
                             return false;
                     }
 
-                    task = HandTask.Pick(step.B, prompt, step.Pointer == Pointer.Next || step.Pointer == Pointer.Prev ? step.A : 0);
+                    task = HandTask.Pick(step.B, action, LinkWhy,
+                        step.Pointer == Pointer.Next || step.Pointer == Pointer.Prev ? step.A : 0);
                     return true;
                 }
 
                 case OpKind.Remove:
-                    task = HandTask.Move(step.A, OutTarget, "Nothing refers to this node any more. Drag it to the bin " +
-                                                            "to free it.");
+                    task = HandTask.Move(step.A, OutTarget,
+                        "Drag the unlinked node, " + Key(ValueText(step.A)) + ", into the " + Key("bin") + ".",
+                        "Nothing points to it any more, so it can be freed.");
                     return true;
 
                 case OpKind.Visit:
                 case OpKind.Found:
                     if (!_walking) return false;
-                    task = HandTask.Pick(step.A, "search(40) walks from head, following next. Grab the node it " +
-                                                 "looks at next.");
+                    task = HandTask.Pick(step.A, "Grab the " + Key("next node") + " to check: start at head and follow the next arrows.",
+                        "A linked list can only be searched one node at a time, from the front.");
                     return true;
             }
 

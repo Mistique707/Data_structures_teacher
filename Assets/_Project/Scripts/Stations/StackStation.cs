@@ -1,4 +1,5 @@
 using Pivot.Core;
+using Pivot.Structures;
 using UnityEngine;
 
 namespace Pivot.Stations
@@ -118,17 +119,25 @@ namespace Pivot.Stations
             switch (step.Kind)
             {
                 case OpKind.Create:
-                    task = HandTask.Move(step.A, step.B, "push(" + step.Value + "): a stack adds on top. Drag the new " +
-                                                         "item from the tray to the slot it goes in.");
+                    task = HandTask.Move(step.A, step.B,
+                        "Drag " + Key(step.Value) + " from the tray onto the " + Key("top") + " of the stack.",
+                        "A stack only grows at the top, like a pile of plates: the new item goes in the first empty slot.");
                     return true;
                 case OpKind.Remove:
-                    task = HandTask.Move(step.A, OutTarget, "A stack only takes from the top. Drag the item that " +
-                                                            "comes off to the bin.");
+                    task = HandTask.Move(step.A, OutTarget,
+                        "Drag the " + Key("top") + " item, " + Key(ValueOf(step.A)) + ", into the " + Key("bin") + ".",
+                        "A stack only takes from the top: the last item in is the first one out.");
                     return true;
             }
 
             task = default(HandTask);
             return false;
+        }
+
+        string ValueOf(int id)
+        {
+            NodeView view = ElementOf(id);
+            return view != null && view.Value != int.MinValue ? view.Value.ToString() : "it";
         }
 
         protected override int Target(Vector3 local)

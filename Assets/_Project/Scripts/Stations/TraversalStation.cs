@@ -67,29 +67,26 @@ namespace Pivot.Stations
         public void Preorder()
         {
             Walk("Preorder", "call stack (top on the right)",
-                "Preorder visits a node as soon as it arrives, then its left subtree, then its right. " +
-                "Grab the node it visits next.", _model.Preorder);
+                "Preorder visits a node first, then everything on its left, then everything on its right.", _model.Preorder);
         }
 
         public void Inorder()
         {
             Walk("Inorder", "call stack (top on the right)",
-                "Inorder finishes a node's left subtree, visits the node, then does its right subtree. " +
-                "Grab the node it visits next.", _model.Inorder);
+                "Inorder visits everything on the left first, then the node, then the right. On a search tree that's sorted order.",
+                _model.Inorder);
         }
 
         public void Postorder()
         {
             Walk("Postorder", "call stack (top on the right)",
-                "Postorder finishes both subtrees before it visits a node. Grab the node it visits next.",
-                _model.Postorder);
+                "Postorder finishes both sides before it visits a node, so the root comes last.", _model.Postorder);
         }
 
         public void LevelOrder()
         {
             Walk("Level order", "queue (front on the left)",
-                "Level order visits whatever is at the front of the queue, and queues its children. " +
-                "Grab the node it visits next.", _model.LevelOrder);
+                "Level order goes row by row, top to bottom and left to right, using a queue.", _model.LevelOrder);
         }
 
         public void ResetWalk()
@@ -133,7 +130,7 @@ namespace Pivot.Stations
         {
             task = default(HandTask);
             if (step.Kind != OpKind.Visit || _rule == null) return false;
-            task = HandTask.Pick(step.A, _rule);
+            task = HandTask.Pick(step.A, "Grab the node " + Key(OperationName.ToLowerInvariant()) + " visits " + Key("next") + ".", _rule);
             return true;
         }
 

@@ -58,6 +58,7 @@ namespace Pivot.Stations
         ArrowView[] _into;
         bool _colourVisits;
         string _visitRule;
+        string _visitWhy;
 
         public GraphModel Model
         {
@@ -113,8 +114,8 @@ namespace Pivot.Stations
         {
             Run("Breadth-first search from A", () =>
             {
-                Clean("queue (front on the left)", "Breadth-first search visits whatever is at the front of the " +
-                                                    "queue. Grab the node it visits next.");
+                Clean("queue (front on the left)", "Grab the node at the " + Key("front of the queue") + " (the row below).",
+                    "Breadth-first search visits nodes in the order it found them, so the nearest come first.");
                 _model.BreadthFirst(A, Steps);
             });
         }
@@ -123,9 +124,8 @@ namespace Pivot.Stations
         {
             Run("Depth-first search from A", () =>
             {
-                Clean("call stack (top on the right)", "Depth-first search goes deeper along an unvisited " +
-                                                        "neighbour if it can, and backs up the call stack if not. " +
-                                                        "Grab the node it goes to next.");
+                Clean("call stack (top on the right)", "Grab the node depth-first search " + Key("moves to next") + ".",
+                    "It goes deeper to an unvisited neighbour, A to Z, whenever it can. With none left, it backs up the way it came.");
                 _model.DepthFirst(A, Steps);
             });
         }
@@ -134,8 +134,8 @@ namespace Pivot.Stations
         {
             Run("Shortest path from A to F", () =>
             {
-                Clean("priority queue (node:cost)", "Dijkstra settles the unsettled node with the lowest cost " +
-                                                     "so far. Grab it.");
+                Clean("priority queue (node:cost)", "Grab the unvisited node with the " + Key("lowest cost") + " (the orange numbers).",
+                    "Dijkstra always settles the cheapest node next: no other route can make it any cheaper.");
                 for (int node = 1; node <= _model.Count; node++) _costs[node - 1].text = "?";
                 _model.ShortestPath(A, F, Steps);
             });
@@ -145,7 +145,7 @@ namespace Pivot.Stations
         {
             Run("Adjacency list", () =>
             {
-                Clean(string.Empty, null);
+                Clean(string.Empty, null, null);
                 _model.AdjacencyList(Steps);
             });
         }
@@ -165,7 +165,7 @@ namespace Pivot.Stations
             GraphModel.Edge e = Edges[edge];
             Run("Edge " + GraphModel.Name(e.A) + "–" + GraphModel.Name(e.B), () =>
             {
-                Clean(string.Empty, null);
+                Clean(string.Empty, null, null);
                 _model.Toggle(edge, Steps);
             });
         }
@@ -174,7 +174,7 @@ namespace Pivot.Stations
         {
             Run("Start again", () =>
             {
-                Clean(string.Empty, null);
+                Clean(string.Empty, null, null);
                 _model.PutAllEdgesBack();
                 Steps.Add(OpStep.Note("Every edge is back, and nothing is visited."));
                 Steps.Add(OpStep.Settle());
@@ -194,17 +194,18 @@ namespace Pivot.Stations
         {
             task = default(HandTask);
             if (step.Kind != OpKind.Visit || _visitRule == null) return false;
-            task = HandTask.Pick(step.A, _visitRule);
+            task = HandTask.Pick(step.A, _visitRule, _visitWhy);
             return true;
         }
 
         // ---------------------------------------------------------------- view
 
         /// <summary>Wipes the last search's marks, as a new operation starts.</summary>
-        void Clean(string waiting, string visitRule)
+        void Clean(string waiting, string visitAction, string visitWhy)
         {
-            _visitRule = visitRule;
-            _colourVisits = visitRule != null;
+            _visitRule = visitAction;
+            _visitWhy = visitWhy;
+            _colourVisits = visitAction != null;
             Color plain = Plain;
             for (int node = 1; node <= _nodes.Length; node++)
             {

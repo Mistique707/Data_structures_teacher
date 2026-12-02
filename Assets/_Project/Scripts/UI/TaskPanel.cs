@@ -59,6 +59,7 @@ namespace Pivot.UI
         [Header("Colours")]
         [SerializeField] Color _neutral = new Color(0.86f, 0.89f, 0.94f);
         [SerializeField] Color _turn = new Color(1.00f, 0.80f, 0.36f);
+        [SerializeField] Color _miss = new Color(1.00f, 0.48f, 0.50f);
         [SerializeField] Color _watchColour = new Color(0.30f, 0.36f, 0.48f);
         [SerializeField] Color _byHandColour = new Color(0.93f, 0.62f, 0.22f);
 
@@ -189,38 +190,50 @@ namespace Pivot.UI
             if (_modeChip != null) _modeChip.color = Station.ByHand ? _byHandColour : _watchColour;
             if (_pin != null) _pin.text = _pinned ? "unpin" : "pin";
 
+            // Three lines, as on the boards: a coloured label, what to do or what is happening, and why.
             string text;
             Color colour = _neutral;
             if (station == null)
             {
                 text = guide != null && stop == guide.Count - 1
-                    ? "Choose a structure on the menu, or set the mode."
-                    : "Take a value from the bin and drop it into the tree where it belongs.";
+                    ? Lines("Welcome", Teal, "Choose a structure on the menu.", "Or set Watch or By hand first.")
+                    : Lines("Binary search tree", Teal, "Take a value from the bin and drop it into the tree.",
+                        "Smaller values go left, bigger values go right.");
             }
             else if (station.AwaitingHand)
             {
-                text = "Your turn: " + station.Task.Prompt;
-                colour = _turn;
+                bool missed = station.Misses > 0;
+                text = Lines(missed ? "Try again" : "Your turn", missed ? Red : Amber, station.Task.Action, station.Task.Why);
+                colour = missed ? _miss : _turn;
             }
             else if (station.Busy)
             {
                 string line = station.Board != null ? station.Board.LastLine : string.Empty;
-                text = station.Operation + (string.IsNullOrEmpty(line) ? string.Empty : "\n" + line);
+                text = Lines("Now", Teal, station.Operation, line);
             }
             else
             {
-                text = (Station.ByHand ? "Press an operation on the board, then do each step yourself." :
-                           "Press an operation on the board to watch it.") +
-                       (station.Board != null ? "\n" + station.Board.Readout : string.Empty);
+                text = Lines("Ready", Teal, "Press an operation on the board.",
+                    Station.ByHand ? "You will make each move yourself." : "It plays step by step; Step pauses it.");
             }
 
             if (_status != null)
             {
                 _status.text = text;
-                _status.color = colour;
+                _status.color = Color.white;
             }
 
             if (_stripe != null) _stripe.color = colour;
+        }
+
+        const string Amber = "#FFC857";
+        const string Teal = "#7FD6E6";
+        const string Red = "#FF7A80";
+
+        static string Lines(string label, string colour, string main, string why)
+        {
+            return "<size=78%><color=" + colour + "><b>" + label.ToUpperInvariant() + "</b></color></size>\n<b>" + main + "</b>" +
+                   (string.IsNullOrEmpty(why) ? string.Empty : "\n<size=80%><color=#B4BFD3>" + why + "</color></size>");
         }
 
         static Transform Viewer()

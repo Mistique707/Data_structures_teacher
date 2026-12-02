@@ -29,6 +29,7 @@ namespace Pivot.Stations
         int _newKey;
         int _newSlot;
         string _searching;
+        int _searchKey;
         bool _quiet;
 
         public ProbingModel Model
@@ -77,7 +78,8 @@ namespace Pivot.Stations
         {
             Run("delete(42)", () =>
             {
-                _searching = "delete(42) first finds 42: from its home, probe along the row. Grab each key it looks at, in order.";
+                _searching = "Probing checks slot after slot from 42's home until it finds 42.";
+                _searchKey = 42;
                 _model.Delete(42, Steps);
             });
         }
@@ -132,8 +134,8 @@ namespace Pivot.Stations
         {
             Run("search(" + key + ")", () =>
             {
-                _searching = "search(" + key + ") starts at its home slot and probes along the row. Grab each key it " +
-                             "looks at, in order.";
+                _searching = "Probing checks slot after slot until it finds " + key + ", or reaches an empty slot.";
+                _searchKey = key;
                 _model.Search(key, Steps);
             });
         }
@@ -154,21 +156,24 @@ namespace Pivot.Stations
             {
                 case OpKind.Marker:
                     if (step.B < 0 || _newId == 0 || ElementOf(_newId) != null) return false;
-                    task = HandTask.Move(_newId, _newSlot, "insert(" + _newKey + "): its home is " + _newKey + " mod " +
-                                                           _model.Size + " = " + _model.Home(_newKey) + ". If a slot is taken, " +
-                                                           "try the next one along, wrapping at the end; a tombstone counts " +
-                                                           "as free. Drag " + _newKey + " to the slot it ends up in.");
+                    task = HandTask.Move(_newId, _newSlot,
+                        "Drag " + Key(_newKey) + " into the " + Key("first free slot") + ", starting at its home, slot " +
+                        Key(_model.Home(_newKey)) + ".",
+                        "Home is " + _newKey + " mod " + _model.Size + ". If a slot is taken, try the next one, wrapping round " +
+                        "at the end. Grey deleted slots count as free.");
                     return true;
 
                 case OpKind.Visit:
                 case OpKind.Found:
                     if (_searching == null) return false;
-                    task = HandTask.Pick(step.A, _searching);
+                    task = HandTask.Pick(step.A, "Grab the " + Key("next key") + " the search checks, starting at slot " +
+                                                 Key(_model.Home(_searchKey)) + ".", _searching);
                     return true;
 
                 case OpKind.Remove:
                     if (_quiet) return false;
-                    task = HandTask.Move(step.A, OutTarget, "Found it. Drag it to the bin: its slot keeps a tombstone.");
+                    task = HandTask.Move(step.A, OutTarget, "Found it. Drag " + Key(_searchKey) + " into the " + Key("bin") + ".",
+                        "A grey tombstone stays behind, so later searches know to keep going past it.");
                     return true;
             }
 

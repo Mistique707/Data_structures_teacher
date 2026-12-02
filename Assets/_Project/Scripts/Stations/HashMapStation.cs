@@ -180,9 +180,10 @@ namespace Pivot.Stations
                 {
                     if (step.Pointer != Pointer.Bucket || _newId == 0 || ElementOf(_newId) != null) return false;
                     int hash = HashMapModel.HashOf(_newKey);
-                    task = HandTask.Move(_newId, step.B, "hash(\"" + _newKey + "\") = " + hash + ", and there are " + _shown +
-                                                         " buckets. Drag the new entry from the tray to bucket " + hash +
-                                                         " mod " + _shown + ".");
+                    task = HandTask.Move(_newId, step.B,
+                        "Drag " + Key(_newKey + " = " + _newValue) + " into bucket " + Key(hash + " mod " + _shown) + ".",
+                        "Each entry goes in bucket (hash mod number of buckets). hash(\"" + _newKey + "\") is " + hash +
+                        " and there are " + _shown + " buckets: work out the remainder.");
                     return true;
                 }
 
@@ -190,15 +191,16 @@ namespace Pivot.Stations
                 {
                     string key = _model.KeyOf(step.A);
                     int hash = HashMapModel.HashOf(key);
-                    task = HandTask.Move(step.A, step.B, "Rehash: " + key + " has hash " + hash + ". Drag it to bucket " +
-                                                         hash + " mod " + _shown + " in the bigger table.");
+                    task = HandTask.Move(step.A, step.B,
+                        "Drag " + Key(key) + " into its new bucket: " + Key(hash + " mod " + _shown) + ".",
+                        "The table just doubled, so every entry is hashed again to find its bucket in the bigger table.");
                     return true;
                 }
 
                 case OpKind.Remove:
                     if (_quiet) return false;
-                    task = HandTask.Move(step.A, OutTarget, "Its chain now skips it, so nothing refers to it. Drag the " +
-                                                            "entry to the bin.");
+                    task = HandTask.Move(step.A, OutTarget, "Drag " + Key(_model.KeyOf(step.A)) + " into the " + Key("bin") + ".",
+                        "Its chain now skips over it, so it can be removed.");
                     return true;
             }
 

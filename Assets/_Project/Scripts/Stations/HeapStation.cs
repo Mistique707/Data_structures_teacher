@@ -153,28 +153,41 @@ namespace Pivot.Stations
             {
                 case OpKind.Create:
                     if (_building) return false;
-                    task = HandTask.Move(step.A, step.B, "insert(" + step.Value + "): a heap adds at the end of the " +
-                                                         "array, the next free slot. Drag the new item there, in the tree or the array.");
+                    task = HandTask.Move(step.A, step.B,
+                        "Drag " + Key(step.Value) + " from the tray into the " + Key("next empty slot") + ".",
+                        "A heap fills its array from left to right, so the tree never has gaps. Use the tree or the array.");
                     return true;
 
                 case OpKind.Swap:
                 {
                     int a, b;
                     if (!_slotOf.TryGetValue(step.A, out a) || !_slotOf.TryGetValue(step.B, out b)) return false;
-                    task = HandTask.Swap(step.A, b, step.B, a, "Heap order: no parent may be larger than its children. " +
-                                                              "Swap the pair that is out of order: drag one onto the other.");
+                    int va = _valueOf[step.A];
+                    int vb = _valueOf[step.B];
+
+                    // The item being sifted is A: below its partner when it rises, above it when it sinks.
+                    bool rising = a > b;
+                    task = HandTask.Swap(step.A, b, step.B, a,
+                        rising
+                            ? "Swap " + Key(va) + " with its parent " + Key(vb) + ": drag one onto the other."
+                            : "Swap " + Key(va) + " with its smaller child " + Key(vb) + ": drag one onto the other.",
+                        rising
+                            ? va + " is smaller than " + vb + ". In a min-heap a parent is never bigger than its children, so it rises."
+                            : va + " is bigger than " + vb + ". It sinks until both of its children are bigger than it.");
                     return true;
                 }
 
                 case OpKind.Remove:
                     if (_building) return false;
-                    task = HandTask.Move(step.A, OutTarget, "extractMin(): the smallest is always at the root. " +
-                                                            "Drag it to the bin.");
+                    task = HandTask.Move(step.A, OutTarget,
+                        "Drag the " + Key("smallest") + " item, " + Key(_valueOf[step.A]) + " at the top, into the " + Key("bin") + ".",
+                        "In a min-heap the smallest item is always the root, so that is where extractMin takes from.");
                     return true;
 
                 case OpKind.Place:
-                    task = HandTask.Move(step.A, step.B, "The root is empty, and the tree must stay complete. Move the " +
-                                                         "last item in the array up into the root.");
+                    task = HandTask.Move(step.A, step.B,
+                        "Drag the " + Key("last") + " item, " + Key(_valueOf[step.A]) + ", up into the " + Key("empty root") + ".",
+                        "Filling the hole with the last item keeps the tree complete. Then it sinks to where it belongs.");
                     return true;
             }
 

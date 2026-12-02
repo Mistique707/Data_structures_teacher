@@ -780,7 +780,7 @@ namespace Pivot.PlayTests
             StandAt(stack);
             yield return Seconds(0.3f);
             Assert.AreEqual("Stack", card.Place, "The card does not name the nearest station.");
-            StringAssert.StartsWith("Your turn", card.Status, "The card does not say it is the learner's turn.");
+            StringAssert.Contains("YOUR TURN", card.Status, "The card does not say it is the learner's turn.");
 
             yield return Tap(_keyboard.gKey, PivotActions.Instance.Guide, "G");
             yield return Seconds(0.4f);

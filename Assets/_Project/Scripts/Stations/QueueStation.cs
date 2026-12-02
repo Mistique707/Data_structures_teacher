@@ -116,17 +116,25 @@ namespace Pivot.Stations
             switch (step.Kind)
             {
                 case OpKind.Create:
-                    task = HandTask.Move(step.A, step.B, "enqueue(" + step.Value + "): a queue adds at the rear. Drag " +
-                                                         "the new item from the tray to the slot it goes in.");
+                    task = HandTask.Move(step.A, step.B,
+                        "Drag " + Key(step.Value) + " from the tray into the " + Key("rear") + " slot.",
+                        "A queue adds new items at the back, like joining a line. The rear marker shows which slot.");
                     return true;
                 case OpKind.Remove:
-                    task = HandTask.Move(step.A, OutTarget, "A queue takes from the front. Drag the item that leaves " +
-                                                            "to the bin.");
+                    task = HandTask.Move(step.A, OutTarget,
+                        "Drag the " + Key("front") + " item, " + Key(ValueOf(step.A)) + ", into the " + Key("bin") + ".",
+                        "A queue serves whoever has waited longest: first in, first out.");
                     return true;
             }
 
             task = default(HandTask);
             return false;
+        }
+
+        string ValueOf(int id)
+        {
+            NodeView view = ElementOf(id);
+            return view != null && view.Value != int.MinValue ? view.Value.ToString() : "it";
         }
 
         protected override int Target(Vector3 local)

@@ -1,4 +1,5 @@
 using System.Text;
+using Pivot.Utils;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -6,19 +7,25 @@ using UnityEngine.UI;
 namespace Pivot.Stations
 {
     /// <summary>
-    /// The board beside a station: its name, the operation in progress, a running log of
-    /// what that operation did a step at a time, and a one-line readout of the structure's
-    /// state. World-space, so a headset reads it as well as a monitor does.
+    /// The board beside a station, in two columns under its name.
     ///
-    /// The status card's stripe takes the headline's colour, so its state (neutral, your
-    /// turn, right, wrong) reads from across the room before the words do. The newest log
-    /// line is bright and the older ones fade back. A chip in the header shows the lab's
-    /// mode, and a bar under the status fills as the running operation goes.
+    /// On the left is the <b>now</b> card: a short label with an icon ("Your turn", "Now",
+    /// "Not quite"), one plain line saying what is happening or what to do, and a second,
+    /// quieter line saying why. It is written for a beginner and kept short. On the right
+    /// is the step log, newest line bright, and under it a one-line readout of the
+    /// structure's state.
+    ///
+    /// When it becomes the learner's turn the card turns amber, swaps its eye for a hand
+    /// and gives a small pop, so the change is seen from across the room before it is
+    /// read. World-space, so a headset reads it as well as a monitor does.
     /// </summary>
     public sealed class StationBoard : MonoBehaviour
     {
         [SerializeField] TMP_Text _title;
+
+        [Tooltip("The now card's main line.")]
         [SerializeField] TMP_Text _headline;
+
         [SerializeField] TMP_Text _log;
         [SerializeField] TMP_Text _readout;
 
@@ -28,11 +35,20 @@ namespace Pivot.Stations
         [SerializeField] Graphic _modeChip;
         [SerializeField] RectTransform _progress;
         [SerializeField] GameObject _progressTrack;
+
+        [Header("Now card")]
+        [SerializeField] TMP_Text _label;
+        [SerializeField] TMP_Text _why;
+        [SerializeField] Image _icon;
+        [SerializeField] Sprite _turnIcon;
+        [SerializeField] Sprite _watchIcon;
+        [SerializeField] RectTransform _card;
+
         [SerializeField] Color _watchColour = new Color(0.30f, 0.36f, 0.48f);
         [SerializeField] Color _byHandColour = new Color(0.93f, 0.62f, 0.22f);
 
         [Tooltip("Lines of the log kept on the board; older ones scroll off the top.")]
-        [SerializeField, Range(3, 14)] int _lines = 8;
+        [SerializeField, Range(3, 16)] int _lines = 8;
 
         const string Older = "<color=#8E99AD>";
         const string Bullet = "• ";
@@ -48,9 +64,35 @@ namespace Pivot.Stations
             get { return _title != null ? _title.text : null; }
         }
 
+        /// <summary>Everything the now card says: label, main line and why, as one string.</summary>
         public string Headline
         {
+            get
+            {
+                string label = _label != null ? _label.text : null;
+                string main = _headline != null ? _headline.text : null;
+                string why = _why != null ? _why.text : null;
+                return (string.IsNullOrEmpty(label) ? string.Empty : label + ": ") + main +
+                       (string.IsNullOrEmpty(why) ? string.Empty : " " + why);
+            }
+        }
+
+        /// <summary>The now card's label, such as "Your turn".</summary>
+        public string Label
+        {
+            get { return _label != null ? _label.text : null; }
+        }
+
+        /// <summary>The now card's main line.</summary>
+        public string Main
+        {
             get { return _headline != null ? _headline.text : null; }
+        }
+
+        /// <summary>The now card's second line: why.</summary>
+        public string Why
+        {
+            get { return _why != null ? _why.text : null; }
         }
 
         public Color HeadlineColour
@@ -85,12 +127,56 @@ namespace Pivot.Stations
             if (_title != null) _title.text = title;
         }
 
+        /// <summary>One line on the now card, keeping its label; for a board without a label, the whole headline.</summary>
         public void SetHeadline(string headline, Color colour)
         {
-            if (_headline == null) return;
-            _headline.text = headline;
-            _headline.color = colour;
+            Show(null, headline, null, colour, false);
+        }
+
+        /// <summary>
+        /// What the now card says. A null label keeps the one shown; an empty why hides that
+        /// line. A turn swaps the icon for a hand and pops the card.
+        /// </summary>
+        public void Show(string label, string text, string why, Color colour, bool turn)
+        {
+            if (_label != null && label != null)
+            {
+                _label.text = label;
+                _label.color = colour;
+            }
+
+            if (_headline != null)
+            {
+                _headline.text = text;
+                _headline.color = _label != null ? Color.white : colour;
+            }
+
+            if (_why != null) _why.text = why ?? string.Empty;
             if (_status != null) _status.color = colour;
+            if (_icon != null)
+            {
+                Sprite sprite = turn ? _turnIcon : _watchIcon;
+                if (sprite != null) _icon.sprite = sprite;
+                _icon.color = colour;
+            }
+
+            if (turn) Pop();
+        }
+
+        /// <summary>The card's second line alone: what the step just played did.</summary>
+        public void SetWhy(string why)
+        {
+            if (_why != null) _why.text = why ?? string.Empty;
+        }
+
+        void Pop()
+        {
+            if (_card == null || TweenRunner.Instance == null) return;
+            RectTransform card = _card;
+            TweenRunner.Instance.Cancel(card, TweenChannel.LocalScale);
+            card.localScale = Vector3.one;
+            TweenRunner.Instance.Punch(card, Vector3.one, 0.05f, 0.3f, null,
+                () => TweenRunner.Instance.ScaleTo(card, Vector3.one, 0.1f, null));
         }
 
         public void SetMode(bool byHand)
@@ -166,6 +252,18 @@ namespace Pivot.Stations
             _modeChip = modeChip;
             _progress = progress;
             _progressTrack = progressTrack;
+        }
+
+        public void EditorBindCard(TMP_Text label, TMP_Text why, Image icon, Sprite turnIcon, Sprite watchIcon,
+            RectTransform card, int lines)
+        {
+            _label = label;
+            _why = why;
+            _icon = icon;
+            _turnIcon = turnIcon;
+            _watchIcon = watchIcon;
+            _card = card;
+            _lines = lines;
         }
 #endif
     }

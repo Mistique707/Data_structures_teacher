@@ -109,29 +109,25 @@ namespace Pivot.Stations
         public void BubbleSort()
         {
             Run("Bubble sort", () => Sort(_model.BubbleSort, Doing.Sorting,
-                "Bubble sort walks left to right, swapping neighbours that are out of order. Make the next swap: " +
-                "drag one item onto the other."));
+                "Bubble sort walks along comparing neighbours. When the left one is bigger they swap, so big values bubble to the end."));
         }
 
         public void SelectionSort()
         {
             Run("Selection sort", () => Sort(_model.SelectionSort, Doing.Sorting,
-                "Selection sort swaps the smallest unsorted item to the front of the unsorted part. Make that swap: " +
-                "drag one item onto the other."));
+                "Selection sort finds the smallest value not yet sorted, and swaps it to the front of the unsorted part."));
         }
 
         public void InsertionSort()
         {
             Run("Insertion sort", () => Sort(_model.InsertionSort, Doing.Sorting,
-                "Insertion sort moves the item left past each bigger neighbour. Make the next move: drag it onto " +
-                "the neighbour it passes."));
+                "Insertion sort keeps the left part sorted: each new item slides left past every bigger one."));
         }
 
         public void QuickSort()
         {
             Run("Quick sort", () => Sort(_model.QuickSort, Doing.Sorting,
-                "Quick sort: items smaller than the pivot go to the left side, then the pivot goes between the sides. " +
-                "Make the next swap: drag one item onto the other."));
+                "Quick sort moves everything smaller than the pivot to its left, then drops the pivot in between."));
         }
 
         public void MergeSort()
@@ -140,8 +136,7 @@ namespace Pivot.Stations
             {
                 ShowTemp(true);
                 Sort(_model.MergeSort, Doing.Merging,
-                    "Merge: compare the front items of the two runs being merged. The smaller goes next: drag it down " +
-                    "into the next slot of the temporary array.");
+                    "Merging takes the smaller front item of the two sorted runs each time, so the result stays sorted.");
             });
         }
 
@@ -170,8 +165,11 @@ namespace Pivot.Stations
             BinarySearch(40);
         }
 
+        int _target;
+
         void BinarySearch(int target)
         {
+            _target = target;
             Run("Binary search for " + target, () =>
             {
                 HideSearch();
@@ -226,7 +224,16 @@ namespace Pivot.Stations
                     if (step.Kind != OpKind.Swap) return false;
                     int a, b;
                     if (!_slotOf.TryGetValue(step.A, out a) || !_slotOf.TryGetValue(step.B, out b)) return false;
-                    task = HandTask.Swap(step.A, b, step.B, a, _rule);
+                    int va = _model.ValueOf(step.A);
+                    int vb = _model.ValueOf(step.B);
+                    string action;
+                    if (OperationName.StartsWith("Insertion"))
+                        action = "Move " + Key(va) + " one step left: drag it onto " + Key(vb) + ".";
+                    else if (OperationName.StartsWith("Selection"))
+                        action = "Swap the smallest, " + Key(vb) + ", into place: drag it onto " + Key(va) + ".";
+                    else
+                        action = "Swap " + Key(va) + " and " + Key(vb) + ": drag one onto the other.";
+                    task = HandTask.Swap(step.A, b, step.B, a, action, _rule);
                     return true;
                 }
 
@@ -236,20 +243,23 @@ namespace Pivot.Stations
                     if (step.Kind != OpKind.Compare) return false;
                     OpStep next = PeekNext();
                     if (next.Kind != OpKind.Place || next.B < _cells.Length) return false;
-                    task = HandTask.Move(next.A, next.B, _rule);
+                    task = HandTask.Move(next.A, next.B,
+                        "Drag the smaller of " + Key(_model.ValueOf(step.A)) + " and " + Key(_model.ValueOf(step.B)) +
+                        " down into the " + Key("next empty slot") + " below.", _rule, step.A, step.B);
                     return true;
                 }
 
                 case Doing.Linear:
                     if (step.Kind != OpKind.Visit && step.Kind != OpKind.Found) return false;
-                    task = HandTask.Pick(step.A, "Linear search for 49 checks every slot in turn, from the start. " +
-                                                 "Grab the item it checks next.");
+                    task = HandTask.Pick(step.A, "Grab the " + Key("next item") + " to check, going from left to right.",
+                        "Linear search looks at every slot in turn until it finds 49.");
                     return true;
 
                 case Doing.Binary:
                     if (step.Kind != OpKind.Marker || step.Pointer != Pointer.Mid || step.B < 0) return false;
-                    task = HandTask.Pick(_model.IdAt(step.B), "Binary search looks halfway between low and high, " +
-                                                              "rounding down. Grab the item at mid.");
+                    task = HandTask.Pick(_model.IdAt(step.B),
+                        "Grab the item in the " + Key("middle") + " of the bright slots, between low and high.",
+                        "Binary search checks the middle. If it isn't " + _target + ", it throws away the half that can't hold it.");
                     return true;
             }
 
