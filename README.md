@@ -51,23 +51,28 @@ between two ways of running an operation:
 
 - **Watch.** The operation plays by itself, step by step, with the board narrating.
 - **By hand.** The station still works out the right answer, but every step a hand could
-  do waits for you. The board says what has to happen, as the rule rather than the
-  answer, and you do it:
-  - **Put a new item in place**: it appears on the *new item* tray, and you drag it to
+  do waits for you. The board's **Your turn** card says, in plain words, what to do (the
+  item and the place are picked out in gold) and, underneath, why. Then you do it:
+  - **Put a new item in place**: it appears on the *New item* tray, and you drag it to
     the slot it belongs in (push onto the top, enqueue at the rear, insert at the end of
     the heap, hash an entry into its bucket, probe along to a free slot).
-  - **Take an item out**: drag it to the *bin* (pop, dequeue, extractMin, an unlinked
-    node, a removed entry).
+  - **Take an item out**: drag it to the *Drop to remove* bin (pop, dequeue,
+    extractMin, an unlinked node, a removed entry).
   - **Swap two items**: drag one onto the other (every sort's swaps, the heap's sift up
     and sift down).
   - **Choose the next one**: grab the node the algorithm deals with next (BFS, DFS and
     Dijkstra's visits, a traversal's order, where a linked-list reference should now
     point, the next slot a search checks).
 
-  A wrong move goes back where it came from and the board says why; from the second
-  miss on it shows the answer and lights the item. The **step** button (or Enter) does
-  the waiting move for you. When the operation ends the board says how many steps you
-  did yourself and how many misses you made.
+  A wrong move goes back where it came from and the card says **Not quite** and why;
+  from the second miss on it gives the answer and lights the item. The **Step** button
+  (or Enter) does the waiting move for you. When the operation ends the card says how
+  many steps you did yourself and how many misses you made. The tray and the bin only
+  appear at a station while one of its operations is running.
+
+Every board has two columns: on the left that card (*Now* while watching, *Your turn*
+when it is your move), and on the right the steps so far, newest last, with the
+structure's state underneath.
 
 On a desktop, hold the left mouse button on an item, turn to point at where it goes,
 and let go: the item slides along the station under the pointer. In a headset, squeeze
@@ -116,7 +121,7 @@ On a desktop the mouse steers the view and the centre of the screen is the point
 The title screen lists the same controls, read from the input actions asset, so a
 rebind shows there too.
 
-A card in the bottom-right corner of the screen follows you round the lab: the station
+A card in the top-right corner of the screen follows you round the lab: the station
 you are nearest, what to do there now (in amber when it is your turn), how far through
 the running operation is, and the shortcut keys.
 

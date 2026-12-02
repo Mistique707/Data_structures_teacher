@@ -16,6 +16,7 @@ The last one is the headset view, posed by a test without a headset.
 | `09-linear-probing-tombstone.jpg` | Linear probing after its demo: keys probed past a collision, a grey tombstone, a key wrapped to slot 0 |
 | `10-graph-dijkstra-path.jpg` | The weighted graph after Dijkstra: costs beside nodes, the cheapest path A–C–G–E–F in green |
 | `11-sorting-binary-search.jpg` | Sorting and searching: the sorted bar chart with binary search's low, mid and high |
-| `12-by-hand-stack-push.jpg` | By hand mode: push waiting for the new item to be dragged from the tray, with the desktop task card |
+| `12-by-hand-stack-push.jpg` | By hand mode: the *Your turn* card, the new item waiting on its tray, the bin, and the desktop task card |
 | `13-by-hand-heap-swap.jpg` | By hand mode: the heap waiting for the learner to make a sift-up swap |
-| `14-vr-hands-and-wrist-menu.jpg` | The headset view: the right hand and the wrist menu on the left hand |
+| `14-vr-hands-and-wrist-menu.jpg` | The headset view: the right hand and the wrist menu on the left hand, saying what to do |
+| `15-by-hand-not-quite.jpg` | By hand mode after a wrong move: the card says *Not quite*, why, and what to do |

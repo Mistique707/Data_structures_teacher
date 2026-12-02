@@ -114,11 +114,18 @@ There are two kinds of hand task:
 - **Pick:** grab the item the algorithm deals with next: BFS's next node, the next node in
   a traversal, the node a reference should point to, the slot a search checks.
 
-The board shows the *rule*, not the answer, e.g. "Heap order: no parent may be larger
-than its children. Swap the pair that is out of order." Then:
+The board's **Your turn** card says what to do in one plain line, with the item and the
+place picked out in gold, and why underneath. For example:
 
-1. **First wrong move:** the item snaps back and the board says why.
-2. **Second wrong move:** the board shows the answer and lights the item.
+> **Your turn**
+> Swap **4** with its parent **20**: drag one onto the other.
+> *4 is smaller than 20. In a min-heap a parent is never bigger than its children, so it rises.*
+
+The card turns amber and pops when it becomes your turn. Then:
+
+1. **First wrong move:** the item snaps back and the card says **Not quite**, why, and
+   reminds you what to do.
+2. **Second wrong move:** the card gives the answer and lights the item.
 3. **Step button:** does the waiting move for the learner.
 4. **End of the operation:** a score, e.g. "push(16) done: 1 of 1 step by hand, 1 miss."
 
@@ -134,18 +141,22 @@ than its children. Swap the pair that is out of order." Then:
 - **Station boards** share one layout:
   - title and a one-line summary with the complexity (e.g. "push and pop are O(1)");
   - a mode chip;
-  - a status card whose stripe is coloured by state: neutral, amber for your turn, green
-    for right, red for wrong;
-  - a progress bar;
-  - the step log, newest line bright;
-  - a readout of the structure's state;
+  - two columns:
+    - **left, the now card:** a label and icon (*Ready*, *Now*, *Your turn*, *Not quite*,
+      *Finished*), one plain line saying what is happening or what to do, and why
+      underneath, with a progress bar; its colour follows its state;
+    - **right, the steps so far:** the log, newest line bright, and a readout of the
+      structure's state;
   - the operation buttons;
   - a footer with Step, Speed, Mode and Next station.
-- **Desktop task card** (bottom right of the screen): the station you are nearest, what to
+- **Tray and bin:** where items come from and go to by hand: a teal *New item* plate with
+  a plus and a coral *Drop to remove* plate with a bin icon. They appear only at the
+  station whose operation is running.
+- **Desktop task card** (top right of the screen): the station you are nearest, what to
   do now, the progress, and the shortcut keys. G hides it.
 - **VR wrist menu**: the same information on the left wrist, shown when the left palm turns
-  towards the eyes; Y pins it open. It has Step, Mode, Next and Title buttons for the right
-  hand.
+  towards the eyes; Y pins it open. It uses the same three lines as the boards (label, what
+  to do, why), and has Step, Mode, Next and Title buttons for the right hand.
 - **VR hands**: white gloves with teal cuffs; the trigger curls the index finger, the grip
   curls the others.
 
