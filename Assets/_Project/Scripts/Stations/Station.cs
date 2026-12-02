@@ -136,7 +136,7 @@ namespace Pivot.Stations
 
         public static string ModeLabel
         {
-            get { return s_byHand ? "mode: by hand" : "mode: watch"; }
+            get { return s_byHand ? "Mode: By hand" : "Mode: Watch"; }
         }
 
         // ------------------------------------------------------------------ state
@@ -203,6 +203,18 @@ namespace Pivot.Stations
             get { return _misses; }
         }
 
+        /// <summary>The operation playing, or null when the station is idle.</summary>
+        public string Operation
+        {
+            get { return _playing ? _headline : null; }
+        }
+
+        /// <summary>How far through the operation playing, 0 to 1; 0 when idle.</summary>
+        public float Progress
+        {
+            get { return _playing && _beats.Count > 0 ? _beat / (float)_beats.Count : 0f; }
+        }
+
         /// <summary>Raised when the last queued operation has finished playing.</summary>
         public event Action Finished;
 
@@ -261,6 +273,7 @@ namespace Pivot.Stations
         void ShowMode()
         {
             if (_modeButton != null) _modeButton.SetLabel(ModeLabel);
+            if (_board != null) _board.SetMode(s_byHand);
             if (_tray != null && _tray.gameObject.activeSelf != s_byHand) _tray.gameObject.SetActive(s_byHand);
             if (_out != null && _out.gameObject.activeSelf != s_byHand) _out.gameObject.SetActive(s_byHand);
             foreach (KeyValuePair<int, NodeView> pair in Elements) Grabbable(pair.Value);
@@ -410,6 +423,7 @@ namespace Pivot.Stations
                 if (_waiting.Count == 0) _stepping = false;
                 ShowReadout();
                 Summarise();
+                if (_board != null) _board.SetProgress(0f, false);
 
                 if (_waiting.Count > 0)
                 {
@@ -424,6 +438,7 @@ namespace Pivot.Stations
 
             OpStep step = _beats[_beat++];
             BeatsPlayed++;
+            if (_board != null) _board.SetProgress(_beat / (float)_beats.Count, true);
 
             HandTask task;
             if (s_byHand && AsTask(step, out task))
