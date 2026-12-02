@@ -111,7 +111,7 @@ namespace Pivot.PlayTests
 
             TitleScreen title = Object.FindAnyObjectByType<TitleScreen>();
             Assert.IsNotNull(title, "No title screen in the running scene.");
-            string controls = GameObject.Find("Controls").GetComponent<TMP_Text>().text;
+            string controls = title.ControlsText;
             StringAssert.Contains("Next station", controls, "The title's control list misses Next station.");
             StringAssert.Contains("Walk in order", controls, "The title's control list misses the tree's keys.");
         }
@@ -348,7 +348,7 @@ namespace Pivot.PlayTests
             yield return Tap(_keyboard.enterKey, PivotActions.Instance.Step, "Enter");
             Assert.AreEqual(held + 1, stack.BeatsPlayed, "Enter did not show exactly one more beat.");
 
-            yield return Click(FindButton(stack, "step"));
+            yield return Click(FindButton(stack, "Step"));
             Assert.AreEqual(held + 2, stack.BeatsPlayed, "The step button did not show exactly one more beat.");
 
             for (int i = 0; i < 400 && stack.Busy; i++)
@@ -370,7 +370,7 @@ namespace Pivot.PlayTests
             TweenRunner.SpeedMultiplier = 1f;
             QueueStation queue = Object.FindAnyObjectByType<QueueStation>();
 
-            yield return Click(FindButton(queue, "speed"));
+            yield return Click(FindButton(queue, "Speed"));
             Assert.AreEqual(0.5f, TweenRunner.SpeedMultiplier, 1e-4f, "speed did not halve the pace.");
             StringAssert.Contains("half speed", queue.Board.Headline, "The board does not say what the pace is now.");
         }
@@ -547,11 +547,14 @@ namespace Pivot.PlayTests
             TitleScreen title = Object.FindAnyObjectByType<TitleScreen>();
             StackStation stack = Object.FindAnyObjectByType<StackStation>();
 
-            yield return Click(FindButton(title, "mode"));
-            Assert.IsTrue(Station.ByHand, "The title's mode button did not switch to by hand.");
-            Assert.IsNotNull(FindButton(stack, "mode: by hand"), "The stack's board does not show the new mode.");
+            yield return Click(FindButton(title, "By hand"));
+            Assert.IsTrue(Station.ByHand, "The title's By hand button did not switch to by hand.");
+            Assert.IsTrue(FindButton(title, "By hand").Selected, "The title does not show By hand as chosen.");
+            Assert.IsNotNull(FindButton(stack, "Mode: By hand"), "The stack's board does not show the new mode.");
+            StringAssert.Contains("BY HAND", stack.transform.Find("Board/Canvas/Mode Chip/Mode").GetComponent<TMP_Text>().text,
+                "The stack's mode chip does not show the new mode.");
 
-            yield return Click(FindButton(stack, "mode"));
+            yield return Click(FindButton(stack, "Mode"));
             Assert.IsFalse(Station.ByHand, "The board's mode button did not switch back to watching.");
         }
 
@@ -630,7 +633,7 @@ namespace Pivot.PlayTests
             {
                 yield return Until(() => heap.AwaitingHand || !heap.Busy, 15f, () => "insert stalled.");
                 if (!heap.AwaitingHand) break;
-                yield return Click(FindButton(heap, "step"));
+                yield return Click(FindButton(heap, "Step"));
                 helped++;
             }
 
@@ -721,6 +724,118 @@ namespace Pivot.PlayTests
             yield return Drag(probing, key, stage.Find("Cell 3").position);
             yield return Settled(probing, 10f);
             Assert.AreEqual(3, probing.Model.SlotOf(42), "42 should be in slot 3.");
+        }
+
+        // ------------------------------------------------------------------- pages
+
+        [UnityTest]
+        public IEnumerator TheTitlePagesAndTabsSwitch()
+        {
+            yield return Open();
+            TitleScreen title = Object.FindAnyObjectByType<TitleScreen>();
+            Assert.AreEqual(0, title.Page, "The title should open on Home.");
+
+            yield return Click(FindButton(title, "Controls"));
+            Assert.AreEqual(1, title.Page, "The Controls tab did not open the Controls page.");
+            StringAssert.Contains("Next station: N", title.ControlsText, "The keyboard page does not say N is Next station.");
+            StringAssert.Contains("Watch / by hand: M", title.ControlsText, "The keyboard page does not list the mode key.");
+
+            yield return Click(FindButton(title, "VR controllers"));
+            Assert.IsTrue(FindButton(title, "VR controllers").Selected, "The VR controllers tab is not shown as chosen.");
+            Assert.IsTrue(title.transform.Find("Title Panel/Canvas/Page Controls/Controllers").gameObject.activeSelf,
+                "The VR controllers tab did not show the controllers.");
+            TMP_Text a = title.transform.Find("Title Panel/Canvas/Page Controls/Controllers/Right controller/Cap 2/Key")
+                .GetComponent<TMP_Text>();
+            Assert.AreEqual("A", a.text, "Step should be on the right controller's A button.");
+
+            yield return Click(FindButton(title, "Settings"));
+            Assert.AreEqual(2, title.Page);
+            yield return Click(FindButton(title, "0.5"));
+            Assert.AreEqual(0.5f, TweenRunner.SpeedMultiplier, 1e-4f, "The 0.5x setting did not halve the pace.");
+            Assert.IsTrue(FindButton(title, "0.5").Selected, "0.5x is not shown as chosen.");
+
+            yield return Click(FindButton(title, "Home"));
+            Assert.AreEqual(0, title.Page);
+        }
+
+        /// <summary>The desktop card says what to do at the nearest station; G hides it, M switches mode, H goes home.</summary>
+        [UnityTest]
+        public IEnumerator TheTaskCardFollowsTheNearestStationAndTheShortcutsWork()
+        {
+            yield return Open();
+            TaskPanel card = null;
+            foreach (TaskPanel panel in Object.FindObjectsByType<TaskPanel>(FindObjectsSortMode.None))
+            {
+                if (panel.name == "Card") card = panel;
+            }
+
+            Assert.IsNotNull(card, "No task card on the desktop.");
+            StackStation stack = Object.FindAnyObjectByType<StackStation>();
+
+            yield return Tap(_keyboard.mKey, PivotActions.Instance.ToggleMode, "M");
+            Assert.IsTrue(Station.ByHand, "M did not switch to by hand.");
+
+            yield return Click(FindButton(stack, "push"));
+            yield return Until(() => stack.AwaitingHand, 10f, () => "push never waited.");
+            StandAt(stack);
+            yield return Seconds(0.3f);
+            Assert.AreEqual("Stack", card.Place, "The card does not name the nearest station.");
+            StringAssert.StartsWith("Your turn", card.Status, "The card does not say it is the learner's turn.");
+
+            yield return Tap(_keyboard.gKey, PivotActions.Instance.Guide, "G");
+            yield return Seconds(0.4f);
+            Assert.IsFalse(card.Visible, "G did not hide the card.");
+            yield return Tap(_keyboard.gKey, PivotActions.Instance.Guide, "G");
+            yield return Seconds(0.4f);
+            Assert.IsTrue(card.Visible, "G did not bring the card back.");
+
+            yield return Tap(_keyboard.hKey, PivotActions.Instance.Title, "H");
+            yield return Seconds(0.1f);
+            Assert.Less(FloorDistance(Viewer(), Stand("Title Stop").position), 0.6f, "H did not go back to the title.");
+        }
+
+        /// <summary>
+        /// The headset's wrist menu shows while the left palm faces the eyes and hides when it turns away,
+        /// unless pinned. Driven with the headset rig switched on and its left controller posed by hand.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheWristMenuShowsWhenThePalmTurnsToTheEyes()
+        {
+            yield return Open();
+            TaskPanel wrist = null;
+            foreach (TaskPanel panel in Object.FindObjectsByType<TaskPanel>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (panel.name == "Hand Menu") wrist = panel;
+            }
+
+            Assert.IsNotNull(wrist, "No wrist menu on the headset rig.");
+            Transform left = wrist.transform.parent;
+            Transform origin = left.parent.parent;
+            origin.gameObject.SetActive(true);
+            foreach (UnityEngine.InputSystem.XR.TrackedPoseDriver driver in
+                     origin.GetComponentsInChildren<UnityEngine.InputSystem.XR.TrackedPoseDriver>(true)) driver.enabled = false;
+            foreach (MonoBehaviour behaviour in origin.GetComponentsInChildren<MonoBehaviour>(true))
+            {
+                if (behaviour.GetType().Name == "XRInputModalityManager") behaviour.enabled = false;
+            }
+
+            left.gameObject.SetActive(true);
+            Transform eye = RigManager.Instance.Viewer;
+            Vector3 at = eye.position + eye.forward * 0.35f - Vector3.up * 0.15f;
+            Vector3 toEye = (eye.position - at).normalized;
+
+            left.SetPositionAndRotation(at, Quaternion.LookRotation(Vector3.Cross(toEye, Vector3.up), Vector3.up));
+            yield return Seconds(0.5f);
+            Assert.IsTrue(wrist.Visible, "Turning the left palm to the eyes did not show the menu.");
+
+            left.SetPositionAndRotation(at, Quaternion.LookRotation(Vector3.Cross(-toEye, Vector3.up), Vector3.up));
+            yield return Seconds(0.5f);
+            Assert.IsFalse(wrist.Visible, "Turning the palm away did not hide the menu.");
+
+            wrist.ToggleGuide();
+            yield return Seconds(0.5f);
+            Assert.IsTrue(wrist.Visible, "A pinned menu should show with the palm turned away.");
+            origin.gameObject.SetActive(false);
         }
 
         [UnityTest]
