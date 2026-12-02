@@ -82,11 +82,19 @@ or 5 GHz Wi-Fi.
 2. **Plug the Quest 3 into the PC** with a USB-C data cable. Put the headset on: a box asks
    **Allow USB debugging?** Tick **Always allow from this computer** and choose **Allow**.
 3. **Open the project in Unity.**
-4. **Switch to the Quest platform.** Go to **File → Build Profiles**. If **Meta Quest** is in
-   the platform list, select it; otherwise select **Android**. Click **Switch Platform**.
-   The first switch takes several minutes. Either works: the Quest's OpenXR settings
-   (Meta Quest feature, Touch controller profiles) are already on for Android. You can
-   check them under **Project Settings → XR Plug-in Management → OpenXR**, Android tab.
+4. **Switch to the Quest platform.**
+   1. Go to **File → Build Profiles** and select the **Meta Quest** profile. It is saved in
+      the project under `Assets/Settings/Build Profiles`.
+   2. Click **Switch Platform**. The first switch takes several minutes.
+   3. The Quest's OpenXR settings (Meta Quest feature, Touch controller profiles) are
+      already on. You can check them under **Project Settings → XR Plug-in Management →
+      OpenXR**, Android tab.
+
+   > **If Unity offers to install Meta's XR SDK packages, say no.** That means
+   > `com.meta.xr.sdk.all`, the MR Utility Kit, the Platform SDK and the XR Simulator. Pivot
+   > runs on OpenXR and doesn't use them, and the XR Simulator version that comes with them
+   > does not compile on this Unity version. With it, every build stops with "scripts have
+   > compile errors".
 5. **Pick the headset.** In the same window, open the **Run Device** list, click
    **Refresh**, and choose your Quest 3.
 6. **Build and run.**
@@ -151,6 +159,7 @@ A good first run:
 | Route A: Play opens on the monitor, not in the headset | OpenXR is not ticked on the Windows tab, or Link is not the active OpenXR runtime (Link app → Settings → General). Make sure the headset is in the Link home before pressing Play. |
 | Controllers do nothing | Check **Project Settings → XR Plug-in Management → OpenXR → Enabled Interaction Profiles** lists *Oculus Touch Controller Profile* (and *Meta Quest Touch Plus*). Run **Project Validation → Fix All**. |
 | The headset is not in Unity's Run Device list | Re-plug the cable and accept **Allow USB debugging** in the headset. Use a data cable, not a charge-only one. Check Developer Mode is still on. |
+| Build stops at once with "Error building Player because scripts have compile errors", and the Console shows errors in `com.meta.xr.simulator` | Meta's XR SDK packages were installed (see B1 step 4). Remove them: **Window → Package Manager → In Project**, select each `Meta XR ...` package, and click **Remove**. Or delete their `com.meta.xr...` lines from `Packages/manifest.json`. Wait for Unity to recompile, then build again. |
 | Build fails mentioning the SDK, NDK or JDK | Re-add **Android Build Support** with **OpenJDK** and **SDK & NDK Tools** in Unity Hub (B1 step 1). |
 | `INSTALL_FAILED_UPDATE_INCOMPATIBLE` when installing | Remove the old copy first: `adb uninstall com.pivot.datastructures`, then install again. |
 | You can't find the app in the headset | App Library → filter → **Unknown Sources**. |
