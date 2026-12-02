@@ -6,6 +6,13 @@ back one step at a time, and a board beside the station says what each step did 
 Or switch to **by hand**, and do each step yourself: the board says what has to happen
 next, and you grab, drag and drop it.
 
+**More:**
+
+- [`docs/PROJECT_OVERVIEW.md`](docs/PROJECT_OVERVIEW.md): the whole project explained, with a
+  demo script and a slide outline.
+- [`docs/QUEST3.md`](docs/QUEST3.md): trying it on a Meta Quest 3, step by step.
+- [`docs/images/`](docs/images/README.md): screenshots.
+
 - **Binary search tree.** Pick values up from the bin and drop them into the tree, grab
   nodes to rotate or delete them, and walk the tree in order.
 - **Stack.** push, pop, peek, size, isEmpty, clear, and an overflow demo.
