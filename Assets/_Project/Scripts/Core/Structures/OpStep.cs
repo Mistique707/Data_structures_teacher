@@ -57,7 +57,10 @@ namespace Pivot.Core
         /// <summary>The Top, Front, Rear, Low, Mid or High index now marks slot B; -1 marks none.</summary>
         Marker,
 
-        /// <summary>Element A now sits in slot or bucket B.</summary>
+        /// <summary>
+        /// Element A now sits in slot or bucket B. For a divide-and-conquer sort, Value is how
+        /// deep in the splitting it sits: 0 is the whole array, 1 a half, and so on.
+        /// </summary>
         Place,
 
         /// <summary>The number of buckets becomes B.</summary>
@@ -148,6 +151,12 @@ namespace Pivot.Core
         public static OpStep Place(int id, int slot, string caption)
         {
             return new OpStep(OpKind.Place, id, slot, Pointer.None, 0, null, caption);
+        }
+
+        /// <summary>Element A now sits in slot B, as part of the split <paramref name="depth"/> levels down.</summary>
+        public static OpStep Place(int id, int slot, int depth, string caption)
+        {
+            return new OpStep(OpKind.Place, id, slot, Pointer.None, depth, null, caption);
         }
 
         public static OpStep Swap(int a, int b, string caption)

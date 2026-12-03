@@ -429,21 +429,85 @@ namespace Pivot.PlayTests
                 "mid does not point at the slot holding 31.");
         }
 
+        /// <summary>
+        /// Merge sort lifts the array into a row and splits it level by level: at the bottom
+        /// every item sits alone, a gap apart from its neighbours. Then it all merges back up
+        /// and drops onto the slots as bars again.
+        /// </summary>
         [UnityTest]
-        public IEnumerator MergeSortGoesThroughTheTemporaryArrayAndBack()
+        public IEnumerator MergeSortSplitsIntoLevelsAndComesBackAsBars()
         {
             yield return Open();
             SortingStation sorting = Object.FindAnyObjectByType<SortingStation>();
-            GameObject temp = sorting.transform.Find("Stage/Temp 0").gameObject;
-            Assert.IsFalse(temp.activeSelf, "The temporary array should be hidden until merge sort runs.");
 
             yield return Click(FindButton(sorting, "merge sort"));
-            yield return Until(() => temp.activeSelf, 5f, () => "Merge sort did not bring out the temporary array.");
-            yield return Settled(sorting, 60f);
+            int first = sorting.Model.IdAt(0);
+            yield return Until(() => sorting.DepthOf(first) == 3, 20f, () => "Merge sort never split down to single items.");
 
+            float spacing = sorting.Cell(1).transform.localPosition.x - sorting.Cell(0).transform.localPosition.x;
+            Assert.Greater(sorting.At(4, 1).x - sorting.At(3, 1).x, spacing + 0.05f, "The two halves should have a gap between them.");
+            Assert.Less(sorting.At(0, 3).y, sorting.At(0, 0).y, "Each level down should sit lower.");
+
+            yield return Settled(sorting, 60f);
             Assert.IsTrue(sorting.Model.IsSorted(), "merge sort did not sort the array.");
-            Assert.IsFalse(temp.activeSelf, "The temporary array stayed out after the sort.");
+            for (int slot = 0; slot < sorting.Model.Count; slot++)
+            {
+                Assert.AreEqual(-1, sorting.DepthOf(sorting.Model.IdAt(slot)), "An item was left on a level after the sort.");
+            }
+
+            yield return Seconds(0.5f);
             AssertStandsOverSlots(sorting);
+        }
+
+        /// <summary>
+        /// A button pressed while an operation plays does not wait its turn: the operation
+        /// playing stops, its items snap to where it ends, and the new one starts at once.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ShufflePressedMidSortStartsAtOnce()
+        {
+            yield return Open();
+            SortingStation sorting = Object.FindAnyObjectByType<SortingStation>();
+            TweenRunner.SpeedMultiplier = 1f;
+
+            yield return Click(FindButton(sorting, "quick sort"));
+            yield return Until(() => sorting.Progress > 0.2f, 20f, () => "Quick sort never got going.");
+            Assert.AreEqual("Quick sort", sorting.Operation);
+
+            yield return Click(FindButton(sorting, "shuffle"));
+            Assert.AreEqual("Shuffle", sorting.Operation, "Shuffle waited behind the sort instead of starting.");
+            TweenRunner.SpeedMultiplier = 4f;
+            yield return Settled(sorting, 20f);
+            yield return Seconds(0.5f);
+            AssertStandsOverSlots(sorting);
+        }
+
+        /// <summary>By hand, a merge is made by dragging the smaller front item up into the row above.</summary>
+        [UnityTest]
+        public IEnumerator AMergeByHandDragsTheSmallerItemUpALevel()
+        {
+            yield return Open();
+            Station.SetByHand(true);
+            SortingStation sorting = Object.FindAnyObjectByType<SortingStation>();
+
+            yield return Click(FindButton(sorting, "merge sort"));
+            yield return Until(() => sorting.AwaitingHand, 30f, () => "Merge sort never waited for a hand.");
+            HandTask task = sorting.Task;
+            NodeView smaller = sorting.ElementOf(task.Element);
+            int other = task.Focus == task.Element ? task.FocusToo : task.Focus;
+            Assert.Less(smaller.Value, sorting.ElementOf(other).Value, "The task should be to move the smaller of the two.");
+
+            int count = sorting.Model.Count;
+            Transform stage = sorting.Cell(0).transform.parent;
+            Vector3 place = stage.TransformPoint(sorting.At(task.Target % count, task.Target / count));
+            Assert.Greater(place.y, smaller.transform.position.y, "The merged row should be above the halves.");
+
+            yield return Drag(sorting, smaller, place);
+            yield return Until(() => sorting.Handled == 1, 2f, () => "Dragging the smaller item up did not place it.");
+
+            Station.SetByHand(false);
+            yield return Settled(sorting, 60f);
+            Assert.IsTrue(sorting.Model.IsSorted(), "The rest of the sort did not play out.");
         }
 
         static void AssertStandsOverSlots(SortingStation sorting)

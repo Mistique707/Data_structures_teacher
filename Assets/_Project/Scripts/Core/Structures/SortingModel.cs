@@ -8,15 +8,19 @@ namespace Pivot.Core
     ///
     /// Every sort narrates its comparisons and its moves. A compare that moves something is
     /// narrated as the swap it causes, and an item that reaches its final slot is a Found
-    /// step. Merge sort is the one that needs a second array: an item placed in slot
-    /// Count + k is in slot k of that temporary array.
+    /// step.
+    ///
+    /// Quick sort and merge sort divide the array and sort each part on its own, so they also
+    /// narrate where each part sits in the splitting: their Place steps carry a depth, 0 for
+    /// the whole array, 1 for a half, and so on down. The view draws each depth as a row, so
+    /// the parts can be seen coming apart and, for merge sort, being merged back up.
     /// </summary>
     public sealed class SortingModel
     {
         readonly int[] _ids;
         readonly int[] _values;
         readonly int[] _start;
-        readonly int[] _tempIds;
+        readonly int[] _merged;
         int _nextId = 1;
         int _scrambles;
 
@@ -25,7 +29,7 @@ namespace Pivot.Core
             _ids = new int[values.Count];
             _values = new int[values.Count];
             _start = new int[values.Count];
-            _tempIds = new int[values.Count];
+            _merged = new int[values.Count];
             for (int i = 0; i < values.Count; i++) _start[i] = values[i];
             Reset();
         }
@@ -201,26 +205,35 @@ namespace Pivot.Core
 
         /// <summary>
         /// Lomuto partition around the last item: everything smaller ends up to its left,
-        /// the pivot lands in its final slot, and each side is sorted the same way.
+        /// the pivot lands in its final slot, and each side drops a level to be sorted the
+        /// same way, on its own.
         /// </summary>
         public void QuickSort(List<OpStep> steps)
         {
-            Add(steps, OpStep.Note("Quick sort: pick a pivot, move every smaller item to its left, then sort " +
-                                   "each side the same way."));
-            Quick(0, _ids.Length - 1, steps);
+            Add(steps, OpStep.Note("Quick sort: pick a pivot, move every smaller item to its left, then split off " +
+                                   "each side and sort it the same way."));
+            Row(steps);
+            Quick(0, _ids.Length - 1, 0, steps);
             Sorted(steps);
         }
 
         /// <summary>
-        /// Splits the array in halves down to single items, then merges sorted runs back
-        /// together through a temporary array.
+        /// Splits the array in half, and each half in half again, down to single items; then
+        /// merges the parts back up, level by level, taking the smaller front item each time.
         /// </summary>
         public void MergeSort(List<OpStep> steps)
         {
-            Add(steps, OpStep.Note("Merge sort: split in halves until each part is one item, then merge the " +
-                                   "sorted parts back together, smallest first."));
-            Merge(0, _ids.Length - 1, steps);
+            Add(steps, OpStep.Note("Merge sort: split the array in half, and each half again, until every part is " +
+                                   "one item. Then merge the parts back up, smallest first."));
+            Row(steps);
+            Merge(0, _ids.Length - 1, 0, steps);
             Sorted(steps);
+        }
+
+        /// <summary>The whole array, at the top of the splitting.</summary>
+        void Row(List<OpStep> steps)
+        {
+            for (int i = 0; i < _ids.Length; i++) Add(steps, OpStep.Place(_ids[i], i, 0, null));
         }
 
         // --------------------------------------------------------------- searching
@@ -298,7 +311,7 @@ namespace Pivot.Core
 
         // ---------------------------------------------------------------- internals
 
-        void Quick(int low, int high, List<OpStep> steps)
+        void Quick(int low, int high, int depth, List<OpStep> steps)
         {
             if (low > high) return;
             if (low == high)
@@ -339,19 +352,47 @@ namespace Pivot.Core
             }
 
             Add(steps, OpStep.Found(_ids[i], pivot + " is in its final place, slot " + i + "."));
-            Quick(low, i - 1, steps);
-            Quick(i + 1, high, steps);
+
+            // Divide: the pivot stays where it is, and each side drops a level to be sorted on its own.
+            Add(steps, OpStep.Note(SidesText(low, i, high)));
+            for (int j = low; j <= high; j++)
+            {
+                if (j != i) Add(steps, OpStep.Place(_ids[j], j, depth + 1, null));
+            }
+
+            Quick(low, i - 1, depth + 1, steps);
+            Quick(i + 1, high, depth + 1, steps);
         }
 
-        void Merge(int low, int high, List<OpStep> steps)
+        static string SidesText(int low, int pivot, int high)
+        {
+            if (pivot == low) return "Nothing is smaller than the pivot. The right side, " + Range(pivot + 1, high) + ", drops down a level to be sorted on its own.";
+            if (pivot == high) return "Nothing is bigger than the pivot. The left side, " + Range(low, pivot - 1) + ", drops down a level to be sorted on its own.";
+            return "Split around the pivot: the left side, " + Range(low, pivot - 1) + ", and the right side, " +
+                   Range(pivot + 1, high) + ", each drop down a level to be sorted on their own.";
+        }
+
+        static string Range(int low, int high)
+        {
+            return low == high ? "slot " + low : "slots " + low + " to " + high;
+        }
+
+        void Merge(int low, int high, int depth, List<OpStep> steps)
         {
             if (low >= high) return;
             int mid = (low + high) / 2;
-            Merge(low, mid, steps);
-            Merge(mid + 1, high, steps);
 
-            Add(steps, OpStep.Note("Merge slots " + low + " to " + mid + " with slots " + (mid + 1) + " to " + high +
-                                   ", into the temporary array."));
+            // Divide: both halves drop a level, and a gap opens between them.
+            Add(steps, OpStep.Note("Split " + Range(low, high) + " in half: " + Range(low, mid) + " and " + Range(mid + 1, high) +
+                                   (high - low == 1 ? ". A single item is already sorted." : ".")));
+            for (int i = low; i <= high; i++) Add(steps, OpStep.Place(_ids[i], i, depth + 1, null));
+
+            Merge(low, mid, depth + 1, steps);
+            Merge(mid + 1, high, depth + 1, steps);
+
+            // Conquer: the two sorted halves merge back up into the level they came from.
+            Add(steps, OpStep.Note("Merge " + Range(low, mid) + " and " + Range(mid + 1, high) + " back up into " +
+                                   Range(low, high) + ", taking the smaller front item each time."));
             int a = low;
             int b = mid + 1;
             int k = low;
@@ -371,27 +412,25 @@ namespace Pivot.Core
                     take = b++;
                 }
 
-                _tempIds[k] = take;
-                Add(steps, OpStep.Place(_ids[take], _ids.Length + k, null));
+                _merged[k] = take;
+                Add(steps, OpStep.Place(_ids[take], k, depth, null));
                 k++;
             }
 
-            // Move the merged run back up. Slots are read from a copy: the run is a reordering.
+            // The array now holds the merged run. Slots are read from a copy: the run is a reordering.
             int count = high - low + 1;
             int[] ids = new int[count];
             int[] values = new int[count];
             for (int i = 0; i < count; i++)
             {
-                ids[i] = _ids[_tempIds[low + i]];
-                values[i] = _values[_tempIds[low + i]];
+                ids[i] = _ids[_merged[low + i]];
+                values[i] = _values[_merged[low + i]];
             }
 
-            Add(steps, OpStep.Note("Copy the merged run back into slots " + low + " to " + high + "."));
             for (int i = 0; i < count; i++)
             {
                 _ids[low + i] = ids[i];
                 _values[low + i] = values[i];
-                Add(steps, OpStep.Place(ids[i], low + i, null));
             }
         }
 

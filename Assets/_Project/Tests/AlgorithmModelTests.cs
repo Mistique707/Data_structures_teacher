@@ -105,17 +105,57 @@ namespace Pivot.Tests
         }
 
         [Test]
-        public void MergeSortUsesTheTemporaryArrayAndBubbleSortStopsEarly()
+        public void MergeSortSplitsDownToSingleItemsThenMergesBackUp()
         {
             SortingModel model = new SortingModel(Start);
             model.MergeSort(_steps);
-            bool down = false;
+            Dictionary<int, int> deepest = new Dictionary<int, int>();
+            Dictionary<int, int> last = new Dictionary<int, int>();
             foreach (OpStep step in _steps)
             {
-                if (step.Kind == OpKind.Place && step.B >= model.Count) down = true;
+                if (step.Kind != OpKind.Place) continue;
+                Assert.Less(step.B, model.Count, "Merge sort placed an item outside the array.");
+                int deep;
+                deepest[step.A] = deepest.TryGetValue(step.A, out deep) ? Math.Max(deep, step.Value) : step.Value;
+                last[step.A] = step.Value;
             }
 
-            Assert.IsTrue(down, "Merge sort never placed anything in the temporary array.");
+            Assert.AreEqual(model.Count, deepest.Count, "Every item should take part in the splitting.");
+            foreach (KeyValuePair<int, int> pair in deepest)
+            {
+                Assert.AreEqual(3, pair.Value, "Eight items split three times, down to single items.");
+                Assert.AreEqual(0, last[pair.Key], "Every item should be merged all the way back up to the top level.");
+            }
+        }
+
+        [Test]
+        public void QuickSortDropsEachSideALevelAndLeavesThePivot()
+        {
+            SortingModel model = new SortingModel(Start);
+            model.QuickSort(_steps);
+            Dictionary<int, int> level = new Dictionary<int, int>();
+            HashSet<int> final = new HashSet<int>();
+            int deepest = 0;
+            foreach (OpStep step in _steps)
+            {
+                if (step.Kind == OpKind.Found) final.Add(step.A);
+                if (step.Kind != OpKind.Place) continue;
+                Assert.IsFalse(final.Contains(step.A), "A pivot in its final place should stay on its level.");
+                int was;
+                if (level.TryGetValue(step.A, out was)) Assert.AreEqual(was + 1, step.Value, "A side drops one level at a time.");
+                level[step.A] = step.Value;
+                deepest = Math.Max(deepest, step.Value);
+            }
+
+            Assert.AreEqual(model.Count, final.Count, "Every item should end up final.");
+            Assert.GreaterOrEqual(deepest, 2, "Eight items should split at least twice.");
+        }
+
+        [Test]
+        public void BubbleSortStopsEarlyOnASortedArray()
+        {
+            SortingModel model = new SortingModel(Start);
+            model.MergeSort(null);
 
             _steps.Clear();
             model.BubbleSort(_steps);
