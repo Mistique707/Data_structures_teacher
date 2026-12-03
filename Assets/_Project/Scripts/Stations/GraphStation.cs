@@ -287,7 +287,7 @@ namespace Pivot.Stations
         {
             if (_into[to] != null) ReturnArrow(_into[to]);
             float gap = ElementRadius * 1.15f;
-            _into[to] = RentArrow(_nodes[from - 1], _nodes[to - 1], Vector3.back * 0.02f, gap, gap, colour);
+            _into[to] = RentArrow(_nodes[from - 1], _nodes[to - 1], transform.forward * -0.02f, gap, gap, colour);
         }
 
         void Fill(string items)
