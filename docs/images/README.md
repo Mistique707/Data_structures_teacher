@@ -20,3 +20,5 @@ The last one is the headset view, posed by a test without a headset.
 | `13-by-hand-heap-swap.jpg` | By hand mode: the heap waiting for the learner to make a sift-up swap |
 | `14-vr-hands-and-wrist-menu.jpg` | The headset view: the right hand and the wrist menu on the left hand, saying what to do |
 | `15-by-hand-not-quite.jpg` | By hand mode after a wrong move: the card says *Not quite*, why, and what to do |
+| `16-merge-sort-levels.jpg` | Merge sort split down to single items, one row per level, a gap between each pair of halves |
+| `17-quick-sort-levels.jpg` | Quick sort mid-way: pivots left green where they landed, each side dropped a row to be sorted on its own |

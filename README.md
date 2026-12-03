@@ -35,8 +35,11 @@ next, and you grab, drag and drop it.
   queue. Two edges can be taken out to change the answer.
 - **Sorting and searching.** Bubble, selection, insertion, quick and merge sort, linear
   search and binary search, on an array of eight drawn as a bar chart. A slot turns
-  green when its item is in its final place, merge sort brings out its temporary array,
-  and binary search shows low, mid and high and greys out the half it has ruled out.
+  green when its item is in its final place, and binary search shows low, mid and high
+  and greys out the half it has ruled out. Quick sort and merge sort show how they
+  divide: the array lifts into a row and splits into levels. Quick sort leaves each
+  pivot where it lands and drops the two sides a level. Merge sort halves it down to
+  single items, then merges them back up a level at a time.
 - **Tree traversals.** Preorder, inorder, postorder and level order on one binary tree.
   The visit order is written out underneath, next to the call stack (or, for level
   order, the queue) the walk is holding on to.
@@ -50,6 +53,9 @@ The **mode** button on every board, and on the title screen, switches the whole 
 between two ways of running an operation:
 
 - **Watch.** The operation plays by itself, step by step, with the board narrating.
+  Pressing another operation while one plays stops it (the items jump to where it would
+  have ended) and starts the new one at once. Only the orange **Demo** buttons run
+  several operations in a row.
 - **By hand.** The station still works out the right answer, but every step a hand could
   do waits for you. The board's **Your turn** card says, in plain words, what to do (the
   item and the place are picked out in gold) and, underneath, why. Then you do it:
@@ -60,6 +66,8 @@ between two ways of running an operation:
     extractMin, an unlinked node, a removed entry).
   - **Swap two items**: drag one onto the other (every sort's swaps, the heap's sift up
     and sift down).
+  - **Merge**: in merge sort, drag the smaller front item of two halves up into the
+    row above; a small *here* arrow marks the place.
   - **Choose the next one**: grab the node the algorithm deals with next (BFS, DFS and
     Dijkstra's visits, a traversal's order, where a linked-list reference should now
     point, the next slot a search checks).
@@ -121,7 +129,7 @@ On a desktop the mouse steers the view and the centre of the screen is the point
 The title screen lists the same controls, read from the input actions asset, so a
 rebind shows there too.
 
-A card in the top-right corner of the screen follows you round the lab: the station
+A card in the top-left corner of the screen follows you round the lab: the station
 you are nearest, what to do there now (in amber when it is your turn), how far through
 the running operation is, and the shortcut keys.
 

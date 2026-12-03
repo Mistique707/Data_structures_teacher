@@ -62,7 +62,7 @@ node a search visits next, and the lab checks every move against the real algori
 | Wrist menu | In VR, turn your left palm towards you for a menu: where you are, what to do now, progress, and quick buttons. |
 | Proper UI | Title with Home / Controls / Settings / About pages, styled boards, a desktop task card. |
 | Controls reference | Keyboard and mouse, and VR controllers, each listed from the input settings, so a rebind shows up. |
-| Tested | 179 EditMode tests and 75 PlayMode tests, many driving the real mouse and keyboard. |
+| Tested | 181 EditMode tests and 77 PlayMode tests, many driving the real mouse and keyboard. |
 
 ---
 
@@ -82,7 +82,7 @@ scripted **Demo** button (orange) for presenting.
 | **Hash map (chaining)** | put, get, remove, containsKey, size, clear, grow demo | Buckets with chains; the hash shown as arithmetic; the table doubles past load 0.75 and rehashes | Work out `hash mod buckets` and drop the entry in the right bucket; re-place every entry after a rehash |
 | **Linear probing** | insert, search, delete, clear | One array of 10 slots, a `home` marker, grey "deleted" tombstones | Probe along from the home slot and drop the key in the slot it ends up in; pick each slot a search checks |
 | **Weighted graph** | BFS, DFS, Dijkstra (A to F), adjacency list, toggle two edges | Seven nodes; sand when reached, blue when visited, orange arrows form the search tree; costs beside nodes; the queue / stack / priority queue in a row | Grab the node each search visits next |
-| **Sorting and searching** | bubble, selection, insertion, quick, merge sort; linear and binary search; shuffle | Eight values as a bar chart; settled slots turn green; merge sort's temporary array; binary search's low / mid / high | Make each swap; for merge sort drop the smaller front item into the temporary array; grab the item at mid |
+| **Sorting and searching** | bubble, selection, insertion, quick, merge sort; linear and binary search; shuffle | Eight values as a bar chart; settled slots turn green. Quick and merge sort lift the array into rows, one per level of splitting (see below); binary search shows low / mid / high | Make each swap; for merge sort drag the smaller front item up into the merged row; grab the item at mid |
 
 **Teaching moments built into the demos:**
 
@@ -95,6 +95,19 @@ scripted **Demo** button (orange) for presenting.
 - **Linear probing:** deleting 42 leaves a tombstone, and a later search for 32 must step
   past it.
 - **Tree traversals:** inorder on a binary search tree comes out sorted.
+
+**How quick sort and merge sort are drawn.** Both are divide-and-conquer sorts, so while
+they run the items leave their bars and float in rows, one row per level of splitting:
+
+- **Merge sort:** the whole array splits in half, and each half drops a row with a gap
+  opening between them. This repeats until every item sits alone on the bottom row. Then
+  each pair of halves merges back up into the row they came from, smallest front item
+  first, until the whole sorted array is back on the top row.
+- **Quick sort:** each part is partitioned around its pivot in its own row. The pivot stays
+  where it lands, final, with its slot turning green. The two sides drop a row to be
+  sorted on their own, so the rows trace the recursion.
+
+At the end the items drop back onto their slots as bars.
 
 ---
 
@@ -110,6 +123,10 @@ what is happening, the log lists every step, and a progress bar fills. **Step** 
 or A on the right controller) freezes playback and advances one beat per press. **Speed**
 cycles normal, half, quarter and double speed.
 
+Pressing another operation while one is playing never waits: the one playing stops, its
+items jump to where it would have ended, and the new one starts at once. Only the orange
+**Demo** buttons queue several operations to play in a row.
+
 ### By hand
 
 The station still runs the real algorithm, so it always knows the right answer. Each
@@ -121,6 +138,7 @@ There are two kinds of hand task:
 - **Move:** drag an item to a target, which is one of:
   - **a slot:** push onto the top, enqueue at the rear, put an entry in its bucket;
   - **another item:** a swap;
+  - **a place in the row above:** a merge in merge sort, marked by a small *here* arrow;
   - **the bin:** pop, dequeue, extractMin.
 - **Pick:** grab the item the algorithm deals with next: BFS's next node, the next node in
   a traversal, the node a reference should point to, the slot a search checks.
@@ -160,11 +178,13 @@ The card turns amber and pops when it becomes your turn. Then:
       structure's state;
   - the operation buttons;
   - a footer with Step, Speed, Mode and Next station.
-- **Tray and bin:** where items come from and go to by hand: a teal *New item* plate with
-  a plus and a coral *Drop to remove* plate with a bin icon. They appear only at the
-  station whose operation is running.
-- **Desktop task card** (top right of the screen): the station you are nearest, what to
-  do now, the progress, and the shortcut keys. G hides it.
+- **Tray and bin:** where items come from and go to by hand. The tray is a teal plate with
+  a plus; the bin is a coral plate with a bin icon. Each has its word (*New item*, *Drop to
+  remove*) on a tab above the plate, so an item sitting on it never hides the word. They
+  appear only at the station whose operation is running.
+- **Desktop task card** (top left of the screen, clear of the station titles and of the
+  controls hint in the top right): the station you are nearest, what to do now, the
+  progress, and the shortcut keys. G hides it.
 - **VR wrist menu**: the same information on the left wrist, shown when the left palm turns
   towards the eyes; Y pins it open. It uses the same three lines as the boards (label, what
   to do, why), and has Step, Mode, Next and Title buttons for the right hand.
@@ -273,14 +293,14 @@ The mouse steers the view and the centre of the screen is the pointer.
   generated sprites; there are no third-party art assets.
 - **Testing:** Unity Test Framework, run in batch mode.
 - **Size:**
-  - about 17,650 lines of runtime C# and about 7,050 lines of tests;
+  - about 17,900 lines of runtime C# and about 7,150 lines of tests;
   - 10 structure models, 9 station views plus the tree lab.
 
 ---
 
 ## 10. Testing
 
-Both suites pass: **EditMode 179 / 179**, **PlayMode 75 / 75**.
+Both suites pass: **EditMode 181 / 181**, **PlayMode 77 / 77**.
 
 - **EditMode**
   - Every model behaves as the textbook says:
@@ -336,8 +356,8 @@ Both suites pass: **EditMode 179 / 179**, **PlayMode 75 / 75**.
    snap-back and the explanation. Finish to show the score.
 5. **Graph (2 min).** *Demo: BFS vs Dijkstra.* BFS reaches F in 3 edges; Dijkstra finds the
    cheaper 4-edge path (cost 7). Toggle C–G and rerun: cost 10.
-6. **Sorting (1.5 min).** Quick sort, then binary search for 31: watch low, mid and high
-   halve the range.
+6. **Sorting (1.5 min).** Quick sort: watch the sides drop a row at a time while each
+   pivot stays put. Then binary search for 31: watch low, mid and high halve the range.
 7. **VR (1 min, if a headset is there).** Hands, the wrist menu, grabbing a node.
 
 ### A suggested slide outline
@@ -348,10 +368,10 @@ Both suites pass: **EditMode 179 / 179**, **PlayMode 75 / 75**.
 4. Two modes: Watch vs By hand (with the feedback ladder).
 5. The ten stations (grid of screenshots).
 6. Deep dive: one by-hand operation, frame by frame (heap insert or linked-list delete).
-7. Teaching moments: BFS vs Dijkstra; tombstones; doubly linked delete.
+7. Teaching moments: BFS vs Dijkstra; tombstones; doubly linked delete; merge sort's levels.
 8. Desktop and VR: one codebase, hands, wrist menu.
 9. Architecture: model, then steps, then view; by-hand layer; rules the code keeps.
-10. Quality: 254 automated tests, real-input testing, coverage guard, performance budget.
+10. Quality: 258 automated tests, real-input testing, coverage guard, performance budget.
 11. Limitations and next steps.
 12. Demo / questions.
 
@@ -421,8 +441,8 @@ If you are turning this document into a presentation, a script or a summary:
   - Do not claim a user study or learning results; there has been none.
 - **Keep the exact figures:**
   - 10 structures, 11 stops;
-  - 179 EditMode and 75 PlayMode tests, 254 in total;
-  - about 17,650 lines of runtime C#;
+  - 181 EditMode and 77 PlayMode tests, 258 in total;
+  - about 17,900 lines of runtime C#;
   - Unity 6 with URP;
   - OpenXR with XR Interaction Toolkit 3.6.
 - **Use the names exactly:** "Watch" and "By hand" (the two modes), "Demo" (the orange
