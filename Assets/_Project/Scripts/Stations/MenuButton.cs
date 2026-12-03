@@ -39,6 +39,7 @@ namespace Pivot.Stations
         MaterialPropertyBlock _block;
         Vector3 _rest;
         Color _idle;
+        bool _hasIdle;
         bool _selected;
         bool _hovered;
 
@@ -66,7 +67,19 @@ namespace Pivot.Stations
         {
             _interactable = GetComponent<XRSimpleInteractable>();
             _rest = transform.localScale;
+            KeepIdle();
+        }
+
+        /// <summary>
+        /// Remembers the face's own colour the first time it is needed. A tab on a page that
+        /// starts hidden is selected before it wakes, so reading the colour on waking would
+        /// take the selected colour for its resting one, and it would stay lit once deselected.
+        /// </summary>
+        void KeepIdle()
+        {
+            if (_hasIdle) return;
             _idle = _graphic != null ? _graphic.color : Color.grey;
+            _hasIdle = true;
         }
 
         void OnEnable()
@@ -131,12 +144,14 @@ namespace Pivot.Stations
 
         Color Resting()
         {
+            KeepIdle();
             if (_graphic != null) return _selected ? _selectedColour : _idle;
             return _face != null && _face.sharedMaterial != null ? _face.sharedMaterial.GetColor(BaseColor) : Color.grey;
         }
 
         void Tint(Color colour)
         {
+            KeepIdle();
             if (_graphic != null)
             {
                 _graphic.color = colour;
