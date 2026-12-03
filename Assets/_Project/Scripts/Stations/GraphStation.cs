@@ -184,8 +184,11 @@ namespace Pivot.Stations
         /// <summary>The show: BFS finds the route with fewest edges, Dijkstra the cheapest.</summary>
         public void DemoBfsThenDijkstra()
         {
-            BreadthFirstFromA();
-            ShortestPathAToF();
+            Sequence(() =>
+            {
+                BreadthFirstFromA();
+                ShortestPathAToF();
+            });
         }
 
         // ------------------------------------------------------------- by hand

@@ -106,13 +106,16 @@ namespace Pivot.Stations
         /// <summary>The show: three keys with one home, a delete that leaves a tombstone, a search past it, and a wrap.</summary>
         public void Demo()
         {
-            ResetTable();
-            Insert22();
-            Insert42();
-            Insert32();
-            Delete42();
-            Search32();
-            Insert19();
+            Sequence(() =>
+            {
+                ResetTable();
+                Insert22();
+                Insert42();
+                Insert32();
+                Delete42();
+                Search32();
+                Insert19();
+            });
         }
 
         void Insert(int key)

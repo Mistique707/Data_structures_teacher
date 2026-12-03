@@ -106,10 +106,13 @@ namespace Pivot.Stations
         /// <summary>Fills the stack until it overflows, then takes two back off.</summary>
         public void DemoOverflow()
         {
-            Clear();
-            for (int i = 0; i <= _cells.Length; i++) Push();
-            Pop();
-            Pop();
+            Sequence(() =>
+            {
+                Clear();
+                for (int i = 0; i <= _cells.Length; i++) Push();
+                Pop();
+                Pop();
+            });
         }
 
         // ------------------------------------------------------------- by hand

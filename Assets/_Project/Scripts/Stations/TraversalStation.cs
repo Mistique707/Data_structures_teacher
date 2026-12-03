@@ -101,8 +101,11 @@ namespace Pivot.Stations
         /// <summary>The show: inorder gives sorted order on a search tree; level order goes by depth.</summary>
         public void DemoInorderThenLevel()
         {
-            Inorder();
-            LevelOrder();
+            Sequence(() =>
+            {
+                Inorder();
+                LevelOrder();
+            });
         }
 
         void Walk(string headline, string waiting, string rule, Action<List<OpStep>> walk)

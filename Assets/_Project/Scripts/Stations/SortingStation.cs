@@ -192,9 +192,12 @@ namespace Pivot.Stations
         /// <summary>The show: shuffle, quick sort, then find 31 by halving.</summary>
         public void DemoSortThenSearch()
         {
-            Shuffle();
-            QuickSort();
-            BinarySearch31();
+            Sequence(() =>
+            {
+                Shuffle();
+                QuickSort();
+                BinarySearch31();
+            });
         }
 
         void Sort(System.Action<List<OpStep>> sort, Doing doing, string rule)

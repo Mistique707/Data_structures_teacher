@@ -74,6 +74,7 @@ namespace Pivot.Stations
         int _beat;
         float _beatLeft;
         bool _playing;
+        bool _queueing;
         bool _stepping;
         bool _stepRequested;
         int _lit;
@@ -325,8 +326,12 @@ namespace Pivot.Stations
         // ------------------------------------------------------------- operations
 
         /// <summary>
-        /// Runs an operation now, or after whatever is playing. The operation calls the model,
-        /// which narrates into <see cref="Steps"/>; the headline names the operation.
+        /// Runs an operation now. The operation calls the model, which narrates into
+        /// <see cref="Steps"/>; the headline names the operation.
+        ///
+        /// A press while another operation plays stops that one at once (see <see cref="Stop"/>)
+        /// and starts straight away, so a button never waits behind a sort, or behind a step
+        /// left for the learner's hand. Only inside <see cref="Sequence"/> do operations queue.
         /// </summary>
         protected void Run(string headline, Action operation)
         {
@@ -354,8 +359,48 @@ namespace Pivot.Stations
                 ShowDishes();
             };
 
+            if (Busy && !_queueing) Stop();
             if (Busy) _waiting.Enqueue(run);
             else run();
+        }
+
+        /// <summary>
+        /// Plays several operations one after another, as a demo does. Whatever was playing
+        /// stops first; then every operation the calls start waits its turn.
+        /// </summary>
+        protected void Sequence(Action operations)
+        {
+            Stop();
+            _queueing = true;
+            try
+            {
+                operations();
+            }
+            finally
+            {
+                _queueing = false;
+            }
+        }
+
+        /// <summary>
+        /// Ends whatever is playing, and drops anything queued behind it. The model already
+        /// holds where the operation ends, so the picture snaps straight there.
+        /// </summary>
+        void Stop()
+        {
+            if (!Busy) return;
+            _waiting.Clear();
+            _awaiting = false;
+            EndDrag();
+            Unlight();
+            _playing = false;
+            _stepping = false;
+            _stepRequested = false;
+            _beats.Clear();
+            _beat = 0;
+            Settle(true);
+            ShowDishes();
+            if (_board != null) _board.SetProgress(0f, false);
         }
 
         /// <summary>

@@ -187,14 +187,17 @@ namespace Pivot.Stations
         /// <summary>The show: a doubly linked list of five, and the middle one deleted a reference at a time.</summary>
         public void DemoDeleteMiddle()
         {
-            Run("Demo: delete from a doubly linked list", () =>
+            Sequence(() =>
             {
-                _model.SetDoubly(true, null);
-                _model.BuildFrom(_start);
-                Steps.Add(OpStep.Note("A doubly linked list of " + _start.Length + ": every node points both ways."));
-                Steps.Add(OpStep.Settle());
+                Run("Demo: delete from a doubly linked list", () =>
+                {
+                    _model.SetDoubly(true, null);
+                    _model.BuildFrom(_start);
+                    Steps.Add(OpStep.Note("A doubly linked list of " + _start.Length + ": every node points both ways."));
+                    Steps.Add(OpStep.Settle());
+                });
+                DeleteMiddle();
             });
-            DeleteMiddle();
         }
 
         bool Full()

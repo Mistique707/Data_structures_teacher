@@ -132,13 +132,16 @@ namespace Pivot.Stations
         /// </summary>
         public void Demo()
         {
-            Clear();
-            PutCat3();
-            PutAct1();
-            PutDog5();
-            PutOwl2();
-            GetAct();
-            RemoveDog();
+            Sequence(() =>
+            {
+                Clear();
+                PutCat3();
+                PutAct1();
+                PutDog5();
+                PutOwl2();
+                GetAct();
+                RemoveDog();
+            });
         }
 
         void Put(string key, int value)

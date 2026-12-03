@@ -105,8 +105,11 @@ namespace Pivot.Stations
         /// <summary>Takes from the front and adds at the rear until rear runs off the end and wraps.</summary>
         public void DemoWrap()
         {
-            for (int i = 0; i < 3; i++) Dequeue();
-            for (int i = 0; i < 6; i++) Enqueue();
+            Sequence(() =>
+            {
+                for (int i = 0; i < 3; i++) Dequeue();
+                for (int i = 0; i < 6; i++) Enqueue();
+            });
         }
 
         // ------------------------------------------------------------- by hand

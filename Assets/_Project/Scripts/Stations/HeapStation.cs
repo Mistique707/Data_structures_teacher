@@ -135,8 +135,11 @@ namespace Pivot.Stations
         /// <summary>The show: build a heap the fast way, then take the smallest out three times.</summary>
         public void DemoBuildAndExtract()
         {
-            BuildHeap();
-            for (int i = 0; i < 3; i++) ExtractMin();
+            Sequence(() =>
+            {
+                BuildHeap();
+                for (int i = 0; i < 3; i++) ExtractMin();
+            });
         }
 
         // ------------------------------------------------------------- by hand
