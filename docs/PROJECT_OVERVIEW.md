@@ -20,10 +20,12 @@ those limits when presenting.*
 ## 1. In one paragraph
 
 **Pivot is a 3D lab for learning data structures and algorithms by seeing them work and by
-doing them yourself.** You walk around a bright, open lab, on a desktop with keyboard and
-mouse or in a VR headset, and each station holds one structure: a binary search tree,
-tree traversals, a stack, a queue, a linked list, a heap, a hash map, a linear-probing
-hash table, a weighted graph, and an array for sorting and searching. Press an operation
+doing them yourself.** You walk around an eleven-sided hall, on a desktop with keyboard
+and mouse or in a VR headset. One wall is the entrance; each of the other ten has a niche
+with one structure in it and a description on the wall above, and the menu stands in the
+middle. The structures are a binary search tree, tree traversals, a stack, a queue, a
+linked list, a heap, a hash map, a linear-probing hash table, a weighted graph, and an
+array for sorting and searching. Press an operation
 on a station's board and it plays out one step at a time while the board explains each
 step. Switch to **By hand** mode and the lab hands the steps to you instead: you drag the
 new item into the right slot, swap the right pair, take out the right item, or pick the
@@ -51,6 +53,7 @@ node a search visits next, and the lab checks every move against the real algori
 | Feature | What it means |
 |---|---|
 | 10 structures, 11 stops | One station per structure, plus the title screen. A guide walks you between them. |
+| The hall | An eleven-sided room: the entrance on one wall, a structure in a niche on each of the other ten, with its name, a one-line description and its costs on the wall above, and the menu in the middle. |
 | Step-by-step narration | Every operation is broken into beats; the board logs what each beat did and why. |
 | Watch mode | Operations play by themselves, with adjustable speed (0.25x to 2x) and a Step button to pause on each beat. |
 | By hand mode | The learner performs each step: drag, drop, swap, pick. The lab checks each move against the real algorithm. |
@@ -162,7 +165,8 @@ The card turns amber and pops when it becomes your turn. Then:
 
 ## 6. The interface
 
-- **Title:** a menu standing in the lab, so a headset sees it exactly as a monitor does.
+- **Title:** a menu standing in the middle of the hall, so a headset sees it exactly as a
+  monitor does. Every wall's niche is in view from it.
   - **Home:** a card for each structure, plus the Watch / By hand switch.
   - **Controls:** tabs for keyboard and mouse and for VR controllers.
   - **Settings:** mode, animation speed, sound.
@@ -364,7 +368,7 @@ Both suites pass: **EditMode 181 / 181**, **PlayMode 77 / 77**.
 
 1. Title: Pivot, data structures you can pick up, move, and watch work.
 2. The problem: static diagrams hide the steps; watching is passive.
-3. The idea: a walkable lab, one station per structure, every step narrated.
+3. The idea: a walkable hall, one niche per structure, every step narrated.
 4. Two modes: Watch vs By hand (with the feedback ladder).
 5. The ten stations (grid of screenshots).
 6. Deep dive: one by-hand operation, frame by frame (heap insert or linked-list delete).
@@ -394,6 +398,10 @@ Please present these honestly:
   pressing Y pins it open regardless.
 - **Performance on Quest is unmeasured.** The design targets 72 Hz and under about 150 draw
   calls, but frame time and draw calls have not been measured on device.
+- **The hall has not been on the headset yet.** It came after the Quest 3 run. Its walls,
+  floor, trim and lights are merged into one mesh per material (ten in all) and cast no
+  shadows, to keep the cost down; the words on the walls add 33 text objects. How it
+  looks and runs there is untested.
 - **Rebinding.** The controls pages show the current bindings, but there is no in-app
   rebinding.
 - **Some operations stay automatic in By hand mode** because they would be tedious move by

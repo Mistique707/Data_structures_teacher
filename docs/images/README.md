@@ -1,10 +1,11 @@
 # Screenshots
 
 All taken from the running lab on the desktop rig at 1600 x 900, then scaled to 1280 x 720.
-The last one is the headset view, posed by a test without a headset.
+`14` is the headset view, posed by a test without a headset.
 
 | File | Shows |
 |---|---|
+| `00-the-hall.jpg` | The hall from above the entrance: the menu in the middle, a structure in a niche on each wall, its description above |
 | `01-title-home.jpg` | The title: Home page with a card per structure and the Watch / By hand switch |
 | `02-title-controls-vr.jpg` | Controls page, VR controllers tab: what each button on each controller does |
 | `03-title-settings.jpg` | Settings page: mode, animation speed, sound |

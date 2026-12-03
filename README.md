@@ -1,10 +1,16 @@
 # Pivot
 
-Data structures you can pick up, move, and watch work. Pivot is a lab you walk around,
+Data structures you can pick up, move, and watch work. Pivot is a hall you walk around,
 on a desktop or in a headset, with one station per structure. Every operation is played
 back one step at a time, and a board beside the station says what each step did and why.
 Or switch to **by hand**, and do each step yourself: the board says what has to happen
 next, and you grab, drag and drop it.
+
+The hall has eleven sides. You come in through the doors on one of them; each of the
+other ten has a structure standing in a lit niche, with its name, a short description
+and its costs written on the wall above. The menu stands in the middle.
+
+![The hall: ten walls with a structure in each niche, the menu in the middle](docs/images/00-the-hall.jpg)
 
 **More:**
 
@@ -91,13 +97,13 @@ the grip on it, point, and let go.
 Open the project in **Unity 6000.5.4f1** (URP, XR Interaction Toolkit 3, Input System).
 `Assets/_Project/Scenes/01_TreeLab.unity` opens on load. Press Play.
 
-A session starts at the title, a menu with four pages: **Home** has a card for each
-structure and the mode switch, **Controls** lists every control for the keyboard and
-mouse or for VR controllers, **Settings** holds the mode, the animation speed and the
-sound, and **About** says what Pivot is. A card takes you to its station, and the
-**Next station** button on every board (or **N**) walks the lab in order: tree, linked
-list, hash map, heap, graph, linear probing, tree traversals, sorting, queue, stack,
-then back to the title.
+A session starts at the menu in the middle of the hall, with the entrance behind you.
+The menu has four pages: **Home** has a card for each structure and the mode switch,
+**Controls** lists every control for the keyboard and mouse or for VR controllers,
+**Settings** holds the mode, the animation speed and the sound, and **About** says what
+Pivot is. A card takes you to its station, and the **Next station** button on every
+board (or **N**) walks round the walls in order: tree, linked list, hash map, heap,
+graph, linear probing, tree traversals, sorting, queue, stack, then back to the menu.
 
 The rig is chosen at startup: a headset if an XR loader is running, otherwise the
 desktop rig. `Assets/_Project/Settings/StartupConfig.asset` can force either.
