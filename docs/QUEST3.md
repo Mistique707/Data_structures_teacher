@@ -5,6 +5,8 @@ good Wi-Fi: nothing is built, you press Play in Unity and it runs in the headset
 **Route B** when you want the app installed on the headset itself, for example to present
 without a PC.
 
+Pivot has been run on a Quest 3 this way: Route B1, with the **Meta Quest** build profile.
+
 The project is already set up for the Quest:
 
 - **Quest build (Android):** OpenXR is on, with the Meta Quest feature and the Touch and
@@ -163,19 +165,19 @@ A good first run:
 | Build fails mentioning the SDK, NDK or JDK | Re-add **Android Build Support** with **OpenJDK** and **SDK & NDK Tools** in Unity Hub (B1 step 1). |
 | `INSTALL_FAILED_UPDATE_INCOMPATIBLE` when installing | Remove the old copy first: `adb uninstall com.pivot.datastructures`, then install again. |
 | You can't find the app in the headset | App Library → filter → **Unknown Sources**. |
-| The hand menu does not appear when you turn your palm | Press **Y** to pin it open. The palm angle has not been tuned on a real headset yet. |
-| The hands look offset from the controllers | Expected for now: their position was set without a headset to check it against. It is a small adjustment in the scene. |
+| The hand menu does not appear when you turn your palm | Press **Y** to pin it open. Turn the palm towards your face, not upwards. |
+| The hands look offset from the controllers | Their position has not been fine-tuned per controller yet. It is a small adjustment in the scene. |
 
 ---
 
 ## Please note
 
-Pivot has **not yet been run on a Quest**. The Android build compiles, but these have only
-been checked on a desktop:
+Pivot has been run on a Quest 3 (Route B1), and the lab, the hand menu and by-hand mode
+worked well. Two things are still open:
 
-- the controls;
-- the hands and the hand menu;
-- performance.
+- **The readability pass** (plain-words instructions, two-column boards, the bin and tray
+  icons) came after that run. It is checked on the desktop but not yet in the headset.
+- **Performance** (frame time, draw calls) has not been measured on the Quest.
 
 If something feels off in the headset, note what you were doing. Most fixes are a single
 number in the scene (the hands' position, the palm angle) or a setting.

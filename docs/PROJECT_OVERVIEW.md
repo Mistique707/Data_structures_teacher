@@ -5,6 +5,16 @@ tool) asked to make slides, scripts or summaries about it. Everything here descr
 is in the repository today. Section 13 lists what has **not** been verified; please keep
 those limits when presenting.*
 
+**Status (December 2026):**
+
+- Runs on a Windows desktop (keyboard and mouse).
+- Runs on a **Meta Quest 3** as a standalone app. The team built it with Unity's Meta
+  Quest build profile and tried it on the headset: the lab, the wrist menu and by-hand mode
+  worked well.
+- That headset run led to a readability pass: plain-words instructions, two-column boards
+  and clearer drop zones. The pass is checked on the desktop and in the test suites, but
+  has not yet been re-tried on the headset.
+
 ---
 
 ## 1. In one paragraph
@@ -46,7 +56,8 @@ node a search visits next, and the lab checks every move against the real algori
 | By hand mode | The learner performs each step: drag, drop, swap, pick. The lab checks each move against the real algorithm. |
 | Feedback and hints | A wrong move snaps back and says why; from the second miss the answer is shown and the item lights up. Step does the move for you when stuck. |
 | Scoring | After each operation: "3 of 4 steps by hand, 1 miss". |
-| Desktop and VR | The same lab and the same code on both. No "if VR" branches in gameplay code. |
+| Desktop and VR | The same lab and the same code on both, tried on a Meta Quest 3. No "if VR" branches in gameplay code. |
+| Beginner-friendly instructions | In By hand mode a *Your turn* card says what to do in one plain line, with the key items in gold, and why underneath. |
 | VR hands | Controllers are drawn as stylised hands that close as you squeeze the grip and trigger. |
 | Wrist menu | In VR, turn your left palm towards you for a menu: where you are, what to do now, progress, and quick buttons. |
 | Proper UI | Title with Home / Controls / Settings / About pages, styled boards, a desktop task card. |
@@ -262,7 +273,7 @@ The mouse steers the view and the centre of the screen is the pointer.
   generated sprites; there are no third-party art assets.
 - **Testing:** Unity Test Framework, run in batch mode.
 - **Size:**
-  - about 17,400 lines of runtime C# and about 7,000 lines of tests;
+  - about 17,650 lines of runtime C# and about 7,050 lines of tests;
   - 10 structure models, 9 station views plus the tree lab.
 
 ---
@@ -354,11 +365,13 @@ Ready-made screenshots are in `docs/images/` (see the list in `docs/images/READM
 
 Please present these honestly:
 
-- **Not yet run on a headset.** The VR path is configured and an Android (Quest) build
-  compiles, and tests pose the headset rig to check the wrist menu. But no one has worn it
-  yet. These are best guesses until tried:
-  - where the hands sit on the controllers;
-  - which way counts as "left palm towards you".
+- **One headset run so far.** The team has run Pivot on a Meta Quest 3, and it worked well.
+  Their feedback was that the instructions were hard for a beginner to follow and the bin
+  hard to recognise. That led to the readability pass (section 5), which has not been
+  re-tried on the headset yet.
+- **Not tuned on the headset:** where the hands sit on the controllers, and which way
+  counts as "left palm towards you" for the wrist menu. The wrist menu worked in that run;
+  pressing Y pins it open regardless.
 - **Performance on Quest is unmeasured.** The design targets 72 Hz and under about 150 draw
   calls, but frame time and draw calls have not been measured on device.
 - **Rebinding.** The controls pages show the current bindings, but there is no in-app
@@ -373,7 +386,7 @@ Please present these honestly:
 
 **Possible next steps:**
 
-- device testing and tuning on Quest 3;
+- re-try the readability pass on the Quest 3, and measure frame time and draw calls there;
 - learner-entered values;
 - more structures (tries, AVL / red-black balancing, union-find);
 - a progress record per learner;
@@ -402,12 +415,14 @@ If you are turning this document into a presentation, a script or a summary:
 
 - **Use only what is written here.**
   - Do not add features, numbers, user studies or results that are not stated.
-  - In particular, do not claim it was tested on a headset or measured on Quest; section 13
-    says it was not.
+  - It is fine to say it runs on a Meta Quest 3 and that the team tried it there.
+  - Do not claim performance figures on the Quest (frame rate, draw calls); they have not
+    been measured.
+  - Do not claim a user study or learning results; there has been none.
 - **Keep the exact figures:**
   - 10 structures, 11 stops;
   - 179 EditMode and 75 PlayMode tests, 254 in total;
-  - about 17,400 lines of runtime C#;
+  - about 17,650 lines of runtime C#;
   - Unity 6 with URP;
   - OpenXR with XR Interaction Toolkit 3.6.
 - **Use the names exactly:** "Watch" and "By hand" (the two modes), "Demo" (the orange

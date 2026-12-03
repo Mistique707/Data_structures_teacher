@@ -201,11 +201,10 @@ change before a store build.
 
 ## Known limits
 
-- The headset path has not been run on a device. The boards, pages and by-hand mode use
-  the same XR interactables as the desktop, and the tests pose the headset rig by hand to
-  check the hand menu shows and hides, but no headset has worn it. Where the hands sit
-  on the controllers, and which way counts as the left palm facing you, are best guesses
-  until then.
+- It has been run on a Meta Quest 3 (see [`docs/QUEST3.md`](docs/QUEST3.md)). The latest
+  readability pass came after that run and has not been re-tried in the headset yet. The
+  hands' fit on the controllers and the palm angle for the hand menu are not tuned; Y pins
+  the menu open.
 - Frame time has not been measured on a Quest. Distant board text and buttons are culled
   past 7.5 metres to keep draw calls down, but the budget is unverified on hardware.
 - The tree's on-screen hint panel is desktop only. A headset reads the same text on the
